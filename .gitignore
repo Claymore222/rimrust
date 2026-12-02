@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Local agent/planning notes (kept local, excluded from public repo)
+.agent/
+TODO_NEXT.md
+rimworld_mod_manager_proje_plani.md

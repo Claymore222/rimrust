@@ -1,0 +1,288 @@
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+
+use tauri::{AppHandle, Emitter, State};
+use tokio_util::sync::CancellationToken;
+
+use crate::core::{paths, steamcmd, workshop_browser};
+use crate::error::AppError;
+use crate::models::{
+    CollectionResolveResult, ModUpdateInfo, SteamCmdLogEvent, SteamCmdLogLevel, SteamCmdStatus,
+    WorkshopItemDetectedEvent,
+};
+use crate::state::AppState;
+
+fn custom_steamcmd_path_from_state(state: &State<'_, AppState>) -> Result<Option<String>, AppError> {
+    let runtime = state
+        .runtime
+        .lock()
+        .map_err(|_| AppError::Internal("Application state lock poisoned".to_string()))?;
+    Ok(runtime
+        .settings
+        .steamcmd_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from))
+}
+
+#[tauri::command]
+pub fn check_steamcmd_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SteamCmdStatus, AppError> {
+    let custom_path = custom_steamcmd_path_from_state(&state)?;
+    steamcmd::check_status(&app, custom_path.as_deref())
+}
+
+#[tauri::command]
+pub async fn setup_steamcmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SteamCmdStatus, AppError> {
+    let custom_path = custom_steamcmd_path_from_state(&state)?;
+    let status = steamcmd::setup_steamcmd(&app).await?;
+    if custom_path.is_some() {
+        steamcmd::check_status(&app, custom_path.as_deref())
+    } else {
+        Ok(status)
+    }
+}
+
+#[tauri::command]
+pub async fn open_workshop_browser(
+    app: AppHandle,
+    initial_url: Option<String>,
+) -> Result<(), AppError> {
+    workshop_browser::open_workshop_window(&app, initial_url)
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn sync_workshop_webview(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    viewport_width: f64,
+    viewport_height: f64,
+    visible: bool,
+    url: Option<String>,
+) -> Result<(), AppError> {
+    workshop_browser::sync_workshop_webview(
+        &app,
+        x,
+        y,
+        width,
+        height,
+        viewport_width,
+        viewport_height,
+        visible,
+        url,
+    )
+}
+
+#[tauri::command]
+pub async fn workshop_webview_action(
+    app: AppHandle,
+    action: String,
+    url: Option<String>,
+) -> Result<(), AppError> {
+    workshop_browser::workshop_webview_action(&app, &action, url)
+}
+
+#[tauri::command]
+pub async fn resolve_collection(
+    input: String,
+) -> Result<CollectionResolveResult, AppError> {
+    workshop_browser::resolve_collection(&input).await
+}
+
+#[tauri::command]
+pub async fn resolve_workshop_item(
+    input: String,
+) -> Result<WorkshopItemDetectedEvent, AppError> {
+    workshop_browser::resolve_workshop_item(&input).await
+}
+
+#[tauri::command]
+pub async fn enqueue_workshop_downloads(
+    workshop_ids: Vec<String>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    if workshop_ids.is_empty() {
+        return Err(AppError::InvalidInput(
+            "No Workshop IDs provided for download".to_string(),
+        ));
+    }
+
+    // Verify SteamCMD is installed before spawning background job
+    let custom_steamcmd_path = custom_steamcmd_path_from_state(&state)?;
+    let status = steamcmd::check_status(&app, custom_steamcmd_path.as_deref())?;
+    if !status.installed {
+        return Err(AppError::PathNotFound(
+            "SteamCMD is not installed. Please set up SteamCMD or configure its path in Settings."
+                .to_string(),
+        ));
+    }
+
+    // Resolve local_mods_dir from state -> settings -> auto-detected paths
+    let local_mods_opt = {
+        let runtime = state
+            .runtime
+            .lock()
+            .map_err(|_| AppError::Internal("Application state lock poisoned".to_string()))?;
+        runtime
+            .paths
+            .local_mods_dir
+            .clone()
+            .or_else(|| runtime.settings.paths.local_mods_dir.clone())
+            .filter(|s| !s.trim().is_empty())
+    };
+
+    let local_mods_dir_str = match local_mods_opt {
+        Some(dir) => dir,
+        None => paths::detect_paths()
+            .paths
+            .local_mods_dir
+            .ok_or_else(|| {
+                AppError::PathNotFound(
+                    "RimWorld local Mods directory is not configured. Please set it in Settings."
+                        .to_string(),
+                )
+            })?,
+    };
+
+    let cancel_token = CancellationToken::new();
+    let job_id = state.download_job_seq.fetch_add(1, Ordering::Relaxed) + 1;
+
+    {
+        let mut guard = state
+            .download_cancel
+            .lock()
+            .map_err(|_| AppError::Internal("Download state lock poisoned".to_string()))?;
+        if let Some((_, existing)) = guard.as_ref() {
+            if !existing.is_cancelled() {
+                return Err(AppError::InvalidInput(
+                    "A SteamCMD download batch is already running. Cancel it or wait for it to finish."
+                        .to_string(),
+                ));
+            }
+        }
+        *guard = Some((job_id, cancel_token.clone()));
+    }
+
+    let cancel_slot = state.download_cancel.clone();
+    let local_mods_dir = PathBuf::from(local_mods_dir_str);
+
+    tauri::async_runtime::spawn(async move {
+        let result = steamcmd::download_workshop_items(
+            app.clone(),
+            workshop_ids,
+            local_mods_dir,
+            custom_steamcmd_path,
+            cancel_token,
+        )
+        .await;
+
+        if let Err(err) = result {
+            let _ = app.emit(
+                steamcmd::EVENT_STEAMCMD_LOG,
+                SteamCmdLogEvent {
+                    line: format!("SteamCMD download batch failed: {}", err),
+                    level: SteamCmdLogLevel::Error,
+                },
+            );
+        }
+
+        if let Ok(mut guard) = cancel_slot.lock() {
+            if guard.as_ref().is_some_and(|(id, _)| *id == job_id) {
+                *guard = None;
+            }
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cancel_downloads(state: State<'_, AppState>) -> Result<(), AppError> {
+    let mut guard = state
+        .download_cancel
+        .lock()
+        .map_err(|_| AppError::Internal("Download state lock poisoned".to_string()))?;
+    if let Some((_, token)) = guard.take() {
+        token.cancel();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn check_steamcmd_updates(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<ModUpdateInfo>, AppError> {
+    let (mods, game_version) = {
+        let runtime = state
+            .runtime
+            .lock()
+            .map_err(|_| AppError::Internal("Application state lock poisoned".to_string()))?;
+        let ver = if runtime.game_version.trim().is_empty() {
+            "1.5".to_string()
+        } else {
+            runtime.game_version.clone()
+        };
+        (runtime.mods.clone(), ver)
+    };
+
+    let backups_root = steamcmd::mod_backups_dir(&app).ok();
+    steamcmd::check_updates(&mods, &game_version, backups_root.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn rollback_mod_update(
+    workshop_id: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let local_mods_opt = {
+        let runtime = state
+            .runtime
+            .lock()
+            .map_err(|_| AppError::Internal("Application state lock poisoned".to_string()))?;
+        runtime
+            .paths
+            .local_mods_dir
+            .clone()
+            .or_else(|| runtime.settings.paths.local_mods_dir.clone())
+            .filter(|s| !s.trim().is_empty())
+    };
+
+    let local_mods_dir_str = match local_mods_opt {
+        Some(dir) => dir,
+        None => paths::detect_paths()
+            .paths
+            .local_mods_dir
+            .ok_or_else(|| {
+                AppError::PathNotFound(
+                    "RimWorld local Mods directory is not configured. Please set it in Settings."
+                        .to_string(),
+                )
+            })?,
+    };
+
+    let backups_root = steamcmd::mod_backups_dir(&app)?;
+    let local_mods_dir = PathBuf::from(local_mods_dir_str);
+    let ws_id = workshop_id.trim().to_string();
+    let ws_id_for_worker = ws_id.clone();
+
+    tokio::task::spawn_blocking(move || {
+        steamcmd::rollback_mod_from_backup(&backups_root, &local_mods_dir, &ws_id_for_worker)
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("Rollback worker failed: {}", e)))??;
+
+    Ok(ws_id)
+}

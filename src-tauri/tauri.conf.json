@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RimRust",
+  "version": "0.1.0",
+  "identifier": "com.rimrust.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "RimRust — RimWorld Mod Manager",
+        "width": 1360,
+        "height": 840,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: http://rimrust.localhost https://rimrust.localhost rimrust:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": "all",
+    "publisher": "RimRust Contributors",
+    "copyright": "Copyright © 2026 RimRust Contributors",
+    "category": "Utility",
+    "shortDescription": "Fast, open-source cross-platform RimWorld Mod Manager",
+    "longDescription": "RimRust is a native RimWorld Mod Manager built with Tauri v2, Rust, and React. Features parallel About.xml scanning, tiered topological sorting with RimSort community rules, isolated Steam Workshop browsing, SteamCMD downloads, mod profiles, and Player.log crash analysis.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": "en-US"
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "games",
+        "priority": "optional"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcxQTVGNTU5OTJDMkQyNjkKUldScDBzS1NXZldsY1M4bVpjQkVjTjRIb2ozbnVjZ0NSTlJ5bEJzSThVRkR4Y0FYR2I3Z2pMRWQK",
+      "endpoints": [
+        "https://github.com/Claymore222/rimrust/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
