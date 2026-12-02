@@ -6,6 +6,22 @@ Designed as a modern native alternative to RimPy (~3 MB Windows installer, sub-s
 
 ---
 
+## Download & Installation
+
+Download the latest release from the [**GitHub Releases**](https://github.com/Claymore222/rimrust/releases/latest) page:
+
+| Platform | Recommended File | Notes |
+| :--- | :--- | :--- |
+| **Windows (64-bit)** | **`RimRust_x.x.x_x64-setup.exe`** | Recommended NSIS installer (~3 MB). Installs per-user, no admin required, supports automatic in-app updates. *(Alternatively, `RimRust_x.x.x_x64_en-US.msi` for standard Windows Installer.)* |
+| **macOS (Apple Silicon — M1/M2/M3/M4)** | **`RimRust_x.x.x_aarch64.dmg`** | Drag RimRust into Applications. Supports automatic in-app updates. |
+| **macOS (Intel)** | **`RimRust_x.x.x_x64.dmg`** | For Intel-based Macs. Supports automatic in-app updates. |
+| **Linux (Ubuntu / Debian)** | **`RimRust_x.x.x_amd64.deb`** | Native Debian/Ubuntu package. |
+| **Linux (Universal)** | **`RimRust_x.x.x_amd64.AppImage`** | Portable executable for any Linux distro (`chmod +x` and run). Supports automatic in-app updates. |
+
+> **Note:** Files ending in `.sig`, `.app.tar.gz`, and `latest.json` are signed updater metadata used automatically by RimRust's built-in updater — you do **not** need to download them manually.
+
+---
+
 ## Key Features
 
 - **Fast Parallel Scanning & Safe Config Writes**

@@ -134,12 +134,18 @@ jobs:
           releaseBody: |
             ## RimRust v__VERSION__
 
-            Cross-platform RimWorld Mod Manager built with Tauri v2, Rust, and React.
+            Fast, open-source cross-platform RimWorld Mod Manager built with Tauri v2, Rust, and React.
 
-            ### Downloads
-            - **Windows**: `.msi` or `.exe` (NSIS installer — auto-updates supported)
-            - **macOS**: `.dmg` (Apple Silicon `aarch64` & Intel `x64`)
-            - **Linux**: `.AppImage` or `.deb`
+            ### Which File Should I Download?
+            | Platform | Recommended File | Notes |
+            | :--- | :--- | :--- |
+            | **Windows (64-bit)** | **`RimRust___VERSION___x64-setup.exe`** | Recommended (~3 MB, per-user install, supports auto-updates). `.msi` is also available. |
+            | **macOS (Apple Silicon M1–M4)** | **`RimRust___VERSION___aarch64.dmg`** | Native ARM64 DMG. |
+            | **macOS (Intel)** | **`RimRust___VERSION___x64.dmg`** | Native x86_64 DMG. |
+            | **Linux (Debian/Ubuntu)** | **`RimRust___VERSION___amd64.deb`** | Native `.deb` package. |
+            | **Linux (Any Distro)** | **`RimRust___VERSION___amd64.AppImage`** | Portable AppImage (supports auto-updates). |
+
+            > *Note: `.sig`, `.app.tar.gz`, and `latest.json` files are used automatically by the built-in updater — you do not need to download them manually.*
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
