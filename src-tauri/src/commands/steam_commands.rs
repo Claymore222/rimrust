@@ -1,16 +1,27 @@
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 
-use crate::core::{paths, steamcmd, workshop_browser};
+use crate::core::{paths, steamcmd, workshop_browser, workshop_catalog};
 use crate::error::AppError;
 use crate::models::{
-    CollectionResolveResult, ModUpdateInfo, SteamCmdLogEvent, SteamCmdLogLevel, SteamCmdStatus,
-    WorkshopItemDetectedEvent,
+    CatalogSearchResponse, CollectionResolveResult, ModUpdateInfo, SteamCmdLogEvent,
+    SteamCmdLogLevel, SteamCmdStatus, WorkshopCatalogStatus, WorkshopItemDetectedEvent,
+    WorkshopRichDetails,
 };
 use crate::state::AppState;
+
+const WORKSHOP_CATALOG_CACHE_FILE: &str = "steam_catalog_compact.json";
+
+fn workshop_catalog_cache_path(app: &AppHandle) -> Result<PathBuf, AppError> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::PathNotFound(format!("Unable to resolve app data dir: {}", e)))?;
+    Ok(data_dir.join(WORKSHOP_CATALOG_CACHE_FILE))
+}
 
 fn custom_steamcmd_path_from_state(state: &State<'_, AppState>) -> Result<Option<String>, AppError> {
     let runtime = state
@@ -285,4 +296,128 @@ pub async fn rollback_mod_update(
     .map_err(|e| AppError::Internal(format!("Rollback worker failed: {}", e)))??;
 
     Ok(ws_id)
+}
+
+async fn ensure_catalog_loaded(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+) -> Result<(), AppError> {
+    let already_loaded = {
+        let guard = state
+            .workshop_catalog
+            .lock()
+            .map_err(|_| AppError::Internal("Catalog state lock poisoned".to_string()))?;
+        guard.is_some()
+    };
+
+    if already_loaded {
+        return Ok(());
+    }
+
+    let cache_path = workshop_catalog_cache_path(app)?;
+    if !cache_path.is_file() {
+        return Ok(());
+    }
+
+    let loaded = tokio::task::spawn_blocking(move || {
+        workshop_catalog::load_cached_catalog(&cache_path)
+    })
+    .await
+    .map_err(|e| AppError::Internal(format!("Catalog load worker failed: {}", e)))??;
+
+    if let Some(index) = loaded {
+        let mut guard = state
+            .workshop_catalog
+            .lock()
+            .map_err(|_| AppError::Internal("Catalog state lock poisoned".to_string()))?;
+        if guard.is_none() {
+            *guard = Some(index);
+        }
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_workshop_catalog_status(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<WorkshopCatalogStatus, AppError> {
+    ensure_catalog_loaded(&app, &state).await?;
+
+    let guard = state
+        .workshop_catalog
+        .lock()
+        .map_err(|_| AppError::Internal("Catalog state lock poisoned".to_string()))?;
+
+    Ok(match guard.as_ref() {
+        Some(index) => index.status(),
+        None => WorkshopCatalogStatus {
+            loaded: false,
+            mod_count: 0,
+            updated_at: None,
+            db_version: None,
+        },
+    })
+}
+
+#[tauri::command]
+pub async fn update_workshop_catalog(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<WorkshopCatalogStatus, AppError> {
+    let cache_path = workshop_catalog_cache_path(&app)?;
+    let index = workshop_catalog::fetch_and_cache_catalog(&cache_path).await?;
+    let status = index.status();
+
+    {
+        let mut guard = state
+            .workshop_catalog
+            .lock()
+            .map_err(|_| AppError::Internal("Catalog state lock poisoned".to_string()))?;
+        *guard = Some(index);
+    }
+
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn search_workshop_catalog(
+    query: String,
+    version: Option<String>,
+    tag: Option<String>,
+    limit: Option<usize>,
+    offset: Option<usize>,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CatalogSearchResponse, AppError> {
+    ensure_catalog_loaded(&app, &state).await?;
+
+    let guard = state
+        .workshop_catalog
+        .lock()
+        .map_err(|_| AppError::Internal("Catalog state lock poisoned".to_string()))?;
+
+    let Some(index) = guard.as_ref() else {
+        return Ok(CatalogSearchResponse {
+            total_matches: 0,
+            items: Vec::new(),
+        });
+    };
+
+    Ok(workshop_catalog::search_catalog(
+        index,
+        &query,
+        version.as_deref(),
+        tag.as_deref(),
+        limit.unwrap_or(60),
+        offset.unwrap_or(0),
+    ))
+}
+
+#[tauri::command]
+pub async fn get_workshop_item_details(
+    workshop_id: String,
+) -> Result<WorkshopRichDetails, AppError> {
+    workshop_browser::get_workshop_item_details(&workshop_id).await
 }

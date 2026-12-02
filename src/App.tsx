@@ -88,8 +88,10 @@ export default function App() {
   const isDeleteModOpen = useModStore((s) => s.pendingDeleteMod !== null);
 
   const activeTab = useDownloadStore((s) => s.activeTab);
+  const workshopMode = useDownloadStore((s) => s.workshopMode);
   const initDownloadListeners = useDownloadStore((s) => s.initListeners);
   const checkSteamCmdStatus = useDownloadStore((s) => s.checkSteamCmdStatus);
+  const fetchCatalogStatus = useDownloadStore((s) => s.fetchCatalogStatus);
 
   const loadAppVersion = useAppUpdateStore((s) => s.loadCurrentVersion);
   const checkAppUpdate = useAppUpdateStore((s) => s.checkForUpdate);
@@ -110,6 +112,7 @@ export default function App() {
 
     void loadProfiles();
     void checkSteamCmdStatus();
+    void fetchCatalogStatus();
     void loadAppVersion();
 
     const updateTimer = setTimeout(() => {
@@ -139,6 +142,7 @@ export default function App() {
     initSettings,
     loadProfiles,
     checkSteamCmdStatus,
+    fetchCatalogStatus,
     loadAppVersion,
     checkAppUpdate,
     scanMods,
@@ -167,7 +171,7 @@ export default function App() {
     };
   }, [initDownloadListeners]);
 
-  // Safety guard: guarantee native child Workshop WebView is hidden whenever off Workshop tab or modal opens
+  // Safety guard: guarantee native child Workshop WebView is hidden whenever off browser mode or modal opens
   useEffect(() => {
     const anyModalOpen =
       isSettingsOpen ||
@@ -176,7 +180,7 @@ export default function App() {
       isUserRulesOpen ||
       isToolsOpen ||
       isDeleteModOpen;
-    if (activeTab !== "workshop" || anyModalOpen) {
+    if (activeTab !== "workshop" || workshopMode !== "browser" || anyModalOpen) {
       void tauriApi
         .syncWorkshopWebview({
           x: 0,
@@ -193,6 +197,7 @@ export default function App() {
     }
   }, [
     activeTab,
+    workshopMode,
     isSettingsOpen,
     isProfilesOpen,
     isLogAnalyzerOpen,

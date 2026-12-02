@@ -1,7 +1,7 @@
 {
   "name": "rimrust",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "RimRust — Fast, open-source cross-platform RimWorld Mod Manager",
   "type": "module",
   "scripts": {

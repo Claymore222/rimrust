@@ -22,12 +22,15 @@ import type {
   PathExistence,
 } from "../types/settings";
 import type {
+  CatalogSearchResponse,
   CollectionResolveResult,
   DownloadProgressEvent,
   ModUpdateInfo,
   SteamCmdLogEvent,
   SteamCmdStatus,
+  WorkshopCatalogStatus,
   WorkshopItemDetectedEvent,
+  WorkshopRichDetails,
 } from "../types/steamcmd";
 import type {
   ImportModListResult,
@@ -247,6 +250,40 @@ export async function checkSteamCmdUpdates(): Promise<ModUpdateInfo[]> {
 
 export async function rollbackModUpdate(workshopId: string): Promise<string> {
   return invoke<string>("rollback_mod_update", { workshopId });
+}
+
+// --- Zero-Rate-Limit Local Workshop Catalog ---
+
+export async function getWorkshopCatalogStatus(): Promise<WorkshopCatalogStatus> {
+  return invoke<WorkshopCatalogStatus>("get_workshop_catalog_status");
+}
+
+export async function updateWorkshopCatalog(): Promise<WorkshopCatalogStatus> {
+  return invoke<WorkshopCatalogStatus>("update_workshop_catalog");
+}
+
+export async function searchWorkshopCatalog(params: {
+  query: string;
+  version?: string | null;
+  tag?: string | null;
+  limit?: number | null;
+  offset?: number | null;
+}): Promise<CatalogSearchResponse> {
+  return invoke<CatalogSearchResponse>("search_workshop_catalog", {
+    query: params.query,
+    version: params.version ?? null,
+    tag: params.tag ?? null,
+    limit: params.limit ?? null,
+    offset: params.offset ?? null,
+  });
+}
+
+export async function getWorkshopItemDetails(
+  workshopId: string,
+): Promise<WorkshopRichDetails> {
+  return invoke<WorkshopRichDetails>("get_workshop_item_details", {
+    workshopId,
+  });
 }
 
 // --- Phase 4: Backend Event Subscriptions ---

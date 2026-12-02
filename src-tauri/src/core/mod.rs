@@ -13,4 +13,5 @@ pub mod todds;
 pub mod user_rules;
 pub mod validator;
 pub mod workshop_browser;
+pub mod workshop_catalog;
 pub mod xml_parser;

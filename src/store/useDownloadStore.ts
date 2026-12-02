@@ -5,8 +5,10 @@ import type {
   ModUpdateInfo,
   SteamCmdLogLevel,
   SteamCmdStatus,
+  WorkshopCatalogStatus,
   WorkshopItemDetectedEvent,
 } from "../types/steamcmd";
+import { extractWorkshopIdFromUrl } from "../utils/modUtils";
 import { useModStore } from "./useModStore";
 
 const MAX_LOG_LINES = 500;
@@ -15,6 +17,8 @@ let logIdSeq = 0;
 let hadDoneInCurrentBatch = false;
 
 export type AppTab = "mods" | "workshop" | "updates" | "downloads";
+export type WorkshopMode = "catalog" | "browser";
+export type CatalogTagFilter = "all" | "Mod" | "Translation" | "Scenario";
 
 export interface DownloadJob {
   workshopId: string;
@@ -39,10 +43,37 @@ function isJobActive(status: DownloadItemStatus): boolean {
   );
 }
 
+function extractSearchTextFromUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const search = parsed.searchParams.get("searchtext");
+    return search?.trim() ? search.trim() : null;
+  } catch {
+    const m = url.match(/[?&]searchtext=([^&]+)/i);
+    if (!m) return null;
+    try {
+      return decodeURIComponent(m[1].replace(/\+/g, " ")).trim() || null;
+    } catch {
+      return m[1].trim() || null;
+    }
+  }
+}
+
 interface DownloadState {
   activeTab: AppTab;
+  workshopMode: WorkshopMode;
   pendingWorkshopUrl: string | null;
   currentWorkshopUrl: string | null;
+
+  // Local Workshop Catalog (Zero-Rate-Limit)
+  catalogStatus: WorkshopCatalogStatus | null;
+  isUpdatingCatalog: boolean;
+  catalogQuery: string;
+  catalogVersion: string;
+  catalogVersionInitialized: boolean;
+  catalogTag: CatalogTagFilter;
+  selectedCatalogId: string | null;
+
   steamCmdStatus: SteamCmdStatus | null;
   isSettingUpSteamCmd: boolean;
   detectedItem: WorkshopItemDetectedEvent | null;
@@ -61,8 +92,20 @@ interface DownloadState {
 
   initListeners: (onBatchComplete?: () => void) => Promise<() => void>;
   setActiveTab: (tab: AppTab) => void;
+  setWorkshopMode: (mode: WorkshopMode) => void;
   openWorkshopTab: (url?: string | null) => void;
+  openInWorkshopBrowser: (url?: string | null) => void;
+  openInCatalogById: (workshopId: string) => void;
   clearPendingWorkshopUrl: () => void;
+
+  fetchCatalogStatus: () => Promise<WorkshopCatalogStatus | null>;
+  updateCatalog: () => Promise<WorkshopCatalogStatus | null>;
+  setCatalogQuery: (query: string) => void;
+  setCatalogVersion: (version: string) => void;
+  initCatalogVersionFromGame: (version: string) => void;
+  setCatalogTag: (tag: CatalogTagFilter) => void;
+  setSelectedCatalogId: (id: string | null) => void;
+
   checkSteamCmdStatus: () => Promise<SteamCmdStatus | null>;
   setupSteamCmd: () => Promise<SteamCmdStatus | null>;
   addManualInput: (input: string) => Promise<boolean>;
@@ -87,8 +130,18 @@ interface DownloadState {
 
 export const useDownloadStore = create<DownloadState>((set, get) => ({
   activeTab: "mods",
+  workshopMode: "catalog",
   pendingWorkshopUrl: null,
   currentWorkshopUrl: null,
+
+  catalogStatus: null,
+  isUpdatingCatalog: false,
+  catalogQuery: "",
+  catalogVersion: "all",
+  catalogVersionInitialized: false,
+  catalogTag: "all",
+  selectedCatalogId: null,
+
   steamCmdStatus: null,
   isSettingUpSteamCmd: false,
   detectedItem: null,
@@ -106,14 +159,121 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
   isConsoleOpen: false,
 
   setActiveTab: (tab) => set({ activeTab: tab }),
+  setWorkshopMode: (mode) => set({ workshopMode: mode }),
 
-  openWorkshopTab: (url) =>
+  openWorkshopTab: (url) => {
+    const trimmed = url?.trim() ?? "";
+    if (!trimmed) {
+      set({ activeTab: "workshop" });
+      return;
+    }
+
+    const catalogLoaded = Boolean(get().catalogStatus?.loaded);
+    const searchText = extractSearchTextFromUrl(trimmed);
+    if (searchText && catalogLoaded) {
+      set({
+        activeTab: "workshop",
+        workshopMode: "catalog",
+        catalogQuery: searchText,
+        catalogVersion: "all",
+        catalogVersionInitialized: true,
+        catalogTag: "all",
+        pendingWorkshopUrl: null,
+      });
+      return;
+    }
+
+    const workshopId = extractWorkshopIdFromUrl(trimmed);
+    if (workshopId && catalogLoaded) {
+      set({
+        activeTab: "workshop",
+        workshopMode: "catalog",
+        selectedCatalogId: workshopId,
+        pendingWorkshopUrl: null,
+      });
+      return;
+    }
+
     set({
       activeTab: "workshop",
+      workshopMode: "browser",
+      pendingWorkshopUrl: trimmed,
+    });
+  },
+
+  openInWorkshopBrowser: (url) =>
+    set({
+      activeTab: "workshop",
+      workshopMode: "browser",
       pendingWorkshopUrl: url?.trim() ? url.trim() : null,
     }),
 
+  openInCatalogById: (workshopId) =>
+    set({
+      activeTab: "workshop",
+      workshopMode: "catalog",
+      selectedCatalogId: workshopId.trim() || null,
+    }),
+
   clearPendingWorkshopUrl: () => set({ pendingWorkshopUrl: null }),
+
+  fetchCatalogStatus: async () => {
+    try {
+      const status = await tauriApi.getWorkshopCatalogStatus();
+      set({ catalogStatus: status });
+      return status;
+    } catch {
+      return null;
+    }
+  },
+
+  updateCatalog: async () => {
+    if (get().isUpdatingCatalog) return get().catalogStatus;
+    set({ isUpdatingCatalog: true });
+    useModStore
+      .getState()
+      .showToast(
+        "info",
+        "RimWorld Mod Kataloğu indiriliyor (~6 MB)...",
+        4000,
+      );
+    try {
+      const status = await tauriApi.updateWorkshopCatalog();
+      set({ catalogStatus: status, isUpdatingCatalog: false });
+      useModStore
+        .getState()
+        .showToast(
+          "success",
+          `Katalog hazır (${status.modCount.toLocaleString("tr-TR")} mod).`,
+          3400,
+        );
+      return status;
+    } catch (err) {
+      set({ isUpdatingCatalog: false });
+      useModStore
+        .getState()
+        .showToast(
+          "error",
+          `Katalog güncellenemedi: ${tauriApi.formatError(err)}`,
+          5500,
+        );
+      return null;
+    }
+  },
+
+  setCatalogQuery: (query) => set({ catalogQuery: query }),
+  setCatalogVersion: (version) =>
+    set({ catalogVersion: version, catalogVersionInitialized: true }),
+  initCatalogVersionFromGame: (version) => {
+    if (get().catalogVersionInitialized) return;
+    const allowed = new Set(["1.6", "1.5", "1.4"]);
+    set({
+      catalogVersion: allowed.has(version) ? version : "all",
+      catalogVersionInitialized: true,
+    });
+  },
+  setCatalogTag: (tag) => set({ catalogTag: tag }),
+  setSelectedCatalogId: (id) => set({ selectedCatalogId: id }),
 
   initListeners: async (onBatchComplete) => {
     const unlisteners = await Promise.all([

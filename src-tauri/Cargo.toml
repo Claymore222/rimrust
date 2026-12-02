@@ -1,6 +1,6 @@
 [package]
 name = "rimrust"
-version = "0.1.1"
+version = "0.1.2"
 description = "RimRust — Fast, open-source cross-platform RimWorld Mod Manager"
 authors = ["RimRust Contributors"]
 license = "MIT"
@@ -27,7 +27,7 @@ serde_json = "1"
 quick-xml = "0.37"
 rayon = "1.10"
 petgraph = "0.7"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
 thiserror = "2"
 percent-encoding = "2.3"
 

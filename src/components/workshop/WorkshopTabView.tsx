@@ -5,6 +5,7 @@ import { useDownloadStore } from "../../store/useDownloadStore";
 import { useModStore } from "../../store/useModStore";
 import { useProfileStore } from "../../store/useProfileStore";
 import { useSettingsStore } from "../../store/useSettingsStore";
+import { WorkshopCatalogView } from "./WorkshopCatalogView";
 import { WorkshopToolbar } from "./WorkshopToolbar";
 
 export function WorkshopTabView() {
@@ -14,10 +15,12 @@ export function WorkshopTabView() {
   const followUpRafRef = useRef<number | null>(null);
 
   const activeTab = useDownloadStore((s) => s.activeTab);
+  const workshopMode = useDownloadStore((s) => s.workshopMode);
   const pendingWorkshopUrl = useDownloadStore((s) => s.pendingWorkshopUrl);
   const clearPendingWorkshopUrl = useDownloadStore(
     (s) => s.clearPendingWorkshopUrl,
   );
+  const fetchCatalogStatus = useDownloadStore((s) => s.fetchCatalogStatus);
   const detectedItem = useDownloadStore((s) => s.detectedItem);
   const isDownloading = useDownloadStore((s) => s.isDownloading);
   const jobs = useDownloadStore((s) => s.jobs);
@@ -38,7 +41,15 @@ export function WorkshopTabView() {
     isUserRulesOpen ||
     isToolsOpen ||
     isDeleteModOpen;
-  const shouldShowWebview = activeTab === "workshop" && !anyModalOpen;
+
+  // CRITICAL: Only show native child WebView2 in "browser" mode when no modal is open
+  const shouldShowWebview =
+    activeTab === "workshop" && workshopMode === "browser" && !anyModalOpen;
+
+  // Fetch local catalog status on mount
+  useEffect(() => {
+    void fetchCatalogStatus();
+  }, [fetchCatalogStatus]);
 
   let activeDownloadsCount = 0;
   let doneDownloadsCount = 0;
@@ -132,7 +143,7 @@ export function WorkshopTabView() {
     [cancelPendingFrames, syncBoundsNow],
   );
 
-  // Immediately hide when modal opens or tab leaves; otherwise sync on layout changes
+  // Immediately hide when in catalog mode, modal opens, or tab leaves; otherwise sync on layout changes
   useEffect(() => {
     if (!shouldShowWebview) {
       cancelPendingFrames();
@@ -150,8 +161,9 @@ export function WorkshopTabView() {
     scheduleSync,
   ]);
 
-  // Observe both viewport AND parent container size changes + window resize
+  // Observe both viewport AND parent container size changes + window resize (only relevant in browser mode)
   useEffect(() => {
+    if (workshopMode !== "browser") return;
     const viewportEl = viewportRef.current;
     const containerEl = containerRef.current;
     if (!viewportEl && !containerEl) return;
@@ -167,7 +179,7 @@ export function WorkshopTabView() {
       observer.disconnect();
       window.removeEventListener("resize", handleResize);
     };
-  }, [scheduleSync]);
+  }, [workshopMode, scheduleSync]);
 
   // Always hide native child WebView cleanly on unmount
   useEffect(() => {
@@ -196,20 +208,24 @@ export function WorkshopTabView() {
     >
       <WorkshopToolbar />
 
-      {/* Maximum-Height Embedded Native Child WebView Viewport */}
-      <div
-        ref={viewportRef}
-        className="flex-1 min-h-0 relative bg-[#0e0e12] flex items-center justify-center overflow-hidden"
-      >
-        <div className="flex flex-col items-center gap-2 text-center px-6 select-none">
-          <Globe className="w-7 h-7 text-zinc-700" />
-          <p className="text-xs text-zinc-500">
-            {anyModalOpen
-              ? "Pencere kapatıldığında Steam Workshop görünümü devam edecek."
-              : "Steam Workshop yükleniyor..."}
-          </p>
+      {workshopMode === "catalog" ? (
+        <WorkshopCatalogView />
+      ) : (
+        /* Maximum-Height Embedded Native Child WebView Viewport */
+        <div
+          ref={viewportRef}
+          className="flex-1 min-h-0 relative bg-[#0e0e12] flex items-center justify-center overflow-hidden"
+        >
+          <div className="flex flex-col items-center gap-2 text-center px-6 select-none">
+            <Globe className="w-7 h-7 text-zinc-700" />
+            <p className="text-xs text-zinc-500">
+              {anyModalOpen
+                ? "Pencere kapatıldığında Steam Workshop görünümü devam edecek."
+                : "Steam Workshop yükleniyor..."}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Slim 1-line Bottom Status Strip ONLY while downloads are active */}
       {showSlimDownloadStrip && (

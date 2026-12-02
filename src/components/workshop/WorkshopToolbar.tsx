@@ -2,6 +2,8 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Database,
+  Globe,
   Home,
   Layers,
   Link2,
@@ -9,6 +11,7 @@ import {
   PackagePlus,
   Plus,
   RotateCw,
+  Sparkles,
   Wrench,
 } from "lucide-react";
 import type { FormEvent } from "react";
@@ -18,6 +21,10 @@ import { useDownloadStore } from "../../store/useDownloadStore";
 import { useModStore } from "../../store/useModStore";
 
 export function WorkshopToolbar() {
+  const workshopMode = useDownloadStore((s) => s.workshopMode);
+  const setWorkshopMode = useDownloadStore((s) => s.setWorkshopMode);
+  const openInCatalogById = useDownloadStore((s) => s.openInCatalogById);
+
   const steamCmdStatus = useDownloadStore((s) => s.steamCmdStatus);
   const isSettingUpSteamCmd = useDownloadStore((s) => s.isSettingUpSteamCmd);
   const detectedItem = useDownloadStore((s) => s.detectedItem);
@@ -75,48 +82,97 @@ export function WorkshopToolbar() {
 
   return (
     <div className="shrink-0 bg-[#131318] border-b border-zinc-800/70">
-      {/* Row 1: Browser Nav + SteamCMD Status + Spacious Manual Input */}
-      <div className="px-3 py-2 flex items-center justify-between gap-3">
-        {/* Left: Mini Browser Controls + SteamCMD Status */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-0.5">
+      {/* Row 1: Mode Toggle + Conditional Browser Nav + SteamCMD Status + Manual Input */}
+      <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
+        {/* Left: 2-Mode Switcher + Browser Nav (browser mode only) + SteamCMD */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div
+            role="tablist"
+            aria-label="Workshop görünüm modu"
+            className="flex items-center gap-0.5 bg-[#0e0e12] p-0.5 rounded-md border border-zinc-800/80"
+          >
             <button
               type="button"
-              onClick={() => handleNav("back")}
-              title="Geri"
-              aria-label="Workshop tarayıcısında geri git"
-              className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
+              role="tab"
+              aria-selected={workshopMode === "catalog"}
+              onClick={() => setWorkshopMode("catalog")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
+                workshopMode === "catalog"
+                  ? "bg-zinc-800 text-zinc-100 font-medium"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <Sparkles
+                className={`w-3.5 h-3.5 ${
+                  workshopMode === "catalog" ? "text-amber-400" : "text-zinc-500"
+                }`}
+              />
+              <span>Katalog (Limitsiz)</span>
             </button>
+
             <button
               type="button"
-              onClick={() => handleNav("forward")}
-              title="İleri"
-              aria-label="Workshop tarayıcısında ileri git"
-              className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
+              role="tab"
+              aria-selected={workshopMode === "browser"}
+              onClick={() => setWorkshopMode("browser")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs transition-colors ${
+                workshopMode === "browser"
+                  ? "bg-zinc-800 text-zinc-100 font-medium"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
             >
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNav("reload")}
-              title="Sayfayı Yenile"
-              aria-label="Workshop sayfasını yenile"
-              className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNav("home")}
-              title="RimWorld Workshop Ana Sayfa"
-              aria-label="RimWorld Workshop ana sayfasına dön"
-              className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-            >
-              <Home className="w-3.5 h-3.5" />
+              <Globe
+                className={`w-3.5 h-3.5 ${
+                  workshopMode === "browser" ? "text-sky-400" : "text-zinc-500"
+                }`}
+              />
+              <span>Web Tarayıcı</span>
             </button>
           </div>
+
+          {workshopMode === "browser" && (
+            <>
+              <span className="h-3.5 w-px bg-zinc-800/80" />
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleNav("back")}
+                  title="Geri"
+                  aria-label="Workshop tarayıcısında geri git"
+                  className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav("forward")}
+                  title="İleri"
+                  aria-label="Workshop tarayıcısında ileri git"
+                  className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav("reload")}
+                  title="Sayfayı Yenile"
+                  aria-label="Workshop sayfasını yenile"
+                  className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav("home")}
+                  title="RimWorld Workshop Ana Sayfa"
+                  aria-label="RimWorld Workshop ana sayfasına dön"
+                  className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
+                >
+                  <Home className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </>
+          )}
 
           <span className="h-3.5 w-px bg-zinc-800/80" />
 
@@ -148,10 +204,10 @@ export function WorkshopToolbar() {
           )}
         </div>
 
-        {/* Right/Middle: Spacious Manual Workshop URL / ID / Collection Input */}
+        {/* Right: Manual Workshop URL / ID / Collection Input — ALWAYS available */}
         <form
           onSubmit={(e) => void handleManualSubmit(e)}
-          className="flex items-center gap-1.5 flex-1 min-w-[240px] max-w-2xl"
+          className="flex items-center gap-1.5 flex-1 min-w-[240px] max-w-xl"
         >
           <input
             type="text"
@@ -175,8 +231,8 @@ export function WorkshopToolbar() {
         </form>
       </div>
 
-      {/* Row 2: Comfortable Live Detected Item Banner with Zero Clipping */}
-      {detectedItem && (
+      {/* Row 2: Live Detected Item Banner (Browser Mode) */}
+      {workshopMode === "browser" && detectedItem && (
         <div className="px-3.5 py-2 min-h-[42px] bg-[#141720] border-t border-zinc-800/80 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
@@ -203,6 +259,18 @@ export function WorkshopToolbar() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+            {detectedItem.kind !== "collection" && (
+              <button
+                type="button"
+                onClick={() => openInCatalogById(detectedItem.workshopId)}
+                title="Steam 429 alsa bile zengin API önizlemesini katalogda aç"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
+              >
+                <Database className="w-3.5 h-3.5 text-zinc-400" />
+                <span>Detay / Katalogda Gör</span>
+              </button>
+            )}
+
             {detectedItem.kind === "collection" ? (
               <button
                 type="button"

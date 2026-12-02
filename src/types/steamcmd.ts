@@ -58,3 +58,50 @@ export interface ModUpdateInfo {
   hasBackup: boolean;
   backupCreatedAt: number | null;
 }
+
+// --- Zero-Rate-Limit Local Workshop Catalog (RimSort SteamDB + Cached Steam API) ---
+
+export interface WorkshopCatalogStatus {
+  loaded: boolean;
+  modCount: number;
+  updatedAt: number | null;
+  dbVersion: number | null;
+}
+
+export interface CatalogModDependency {
+  id: string;
+  name: string;
+  isOfficialDlc: boolean;
+}
+
+export interface CatalogModEntry {
+  workshopId: string;
+  name: string;
+  packageId: string | null;
+  authors: string | null;
+  gameVersions: string[];
+  tags: string[];
+  dependencies: CatalogModDependency[];
+}
+
+export interface CatalogSearchResponse {
+  totalMatches: number;
+  items: CatalogModEntry[];
+}
+
+export interface WorkshopRichDetails {
+  workshopId: string;
+  kind: WorkshopItemKind;
+  title: string | null;
+  description: string | null;
+  previewUrl: string | null;
+  fileSize: number | null;
+  subscriptions: number | null;
+  favorited: number | null;
+  views: number | null;
+  timeCreated: number | null;
+  timeUpdated: number | null;
+  supportedVersions: string[];
+  requiredIds: string[];
+  url: string;
+}

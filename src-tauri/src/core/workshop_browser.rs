@@ -1,5 +1,5 @@
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -11,7 +11,9 @@ use tauri::{
 
 use crate::core::paths::normalize_major_minor;
 use crate::error::AppError;
-use crate::models::{CollectionResolveResult, WorkshopItemDetectedEvent, WorkshopItemKind};
+use crate::models::{
+    CollectionResolveResult, WorkshopItemDetectedEvent, WorkshopItemKind, WorkshopRichDetails,
+};
 
 pub const WORKSHOP_WINDOW_LABEL: &str = "workshop-browser";
 pub const WORKSHOP_WEBVIEW_LABEL: &str = "workshop-webview";
@@ -34,7 +36,14 @@ const GET_COLLECTION_DETAILS_URL: &str =
 pub struct PublishedFileDetail {
     pub published_file_id: String,
     pub title: Option<String>,
+    pub description: Option<String>,
+    pub preview_url: Option<String>,
     pub file_type: Option<u32>,
+    pub file_size: Option<u64>,
+    pub subscriptions: Option<u64>,
+    pub favorited: Option<u64>,
+    pub views: Option<u64>,
+    pub time_created: Option<u64>,
     pub time_updated: Option<u64>,
     pub children: Vec<String>,
     pub supported_versions: Vec<String>,
@@ -144,12 +153,33 @@ fn canonical_workshop_url(id: &str) -> String {
     )
 }
 
-fn build_http_client() -> Result<reqwest::Client, AppError> {
-    reqwest::Client::builder()
-        .user_agent("RimRust/0.1.0")
-        .timeout(Duration::from_secs(30))
-        .build()
-        .map_err(AppError::from)
+const DETAILS_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
+const DETAILS_CACHE_MAX: usize = 500;
+
+/// Returns a globally pooled `reqwest::Client` so TCP/TLS connections to Steam & GitHub are reused.
+pub fn shared_http_client() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent("RimRust/0.1.1")
+            .timeout(Duration::from_secs(30))
+            .build()
+            .expect("failed to initialize shared HTTP client")
+    })
+}
+
+fn details_cache() -> &'static Mutex<HashMap<String, (Instant, WorkshopRichDetails)>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, (Instant, WorkshopRichDetails)>>> =
+        OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn json_u64(val: &Value) -> Option<u64> {
+    match val {
+        Value::Number(n) => n.as_u64(),
+        Value::String(s) => s.trim().parse::<u64>().ok(),
+        _ => None,
+    }
 }
 
 fn json_id_to_string(val: &Value) -> Option<String> {
@@ -175,7 +205,7 @@ pub async fn fetch_published_file_details(
         return Ok(Vec::new());
     }
 
-    let client = build_http_client()?;
+    let client = shared_http_client();
     let mut form: Vec<(String, String)> = Vec::with_capacity(ids.len() + 1);
     form.push(("itemcount".to_string(), ids.len().to_string()));
     for (idx, id) in ids.iter().enumerate() {
@@ -211,12 +241,31 @@ pub async fn fetch_published_file_details(
             .filter(|s| !s.is_empty())
             .map(String::from);
 
+        let description = item
+            .get("description")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from);
+
+        let preview_url = item
+            .get("preview_url")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from);
+
         let file_type = item
             .get("file_type")
-            .and_then(Value::as_u64)
+            .and_then(json_u64)
             .and_then(|v| u32::try_from(v).ok());
 
-        let time_updated = item.get("time_updated").and_then(Value::as_u64);
+        let file_size = item.get("file_size").and_then(json_u64);
+        let subscriptions = item.get("subscriptions").and_then(json_u64);
+        let favorited = item.get("favorited").and_then(json_u64);
+        let views = item.get("views").and_then(json_u64);
+        let time_created = item.get("time_created").and_then(json_u64);
+        let time_updated = item.get("time_updated").and_then(json_u64);
 
         let mut children = Vec::new();
         let mut seen = HashSet::new();
@@ -243,7 +292,14 @@ pub async fn fetch_published_file_details(
         results.push(PublishedFileDetail {
             published_file_id,
             title,
+            description,
+            preview_url,
             file_type,
+            file_size,
+            subscriptions,
+            favorited,
+            views,
+            time_created,
             time_updated,
             children,
             supported_versions,
@@ -253,14 +309,101 @@ pub async fn fetch_published_file_details(
     Ok(results)
 }
 
+/// Fetches rich Steam Workshop metadata for a single item, backed by a 30-minute in-memory cache
+/// (max 500 entries) so repeated previews and WebView back/forward navigation incur zero Steam calls.
+pub async fn get_workshop_item_details(input: &str) -> Result<WorkshopRichDetails, AppError> {
+    let id = extract_workshop_id(input).ok_or_else(|| {
+        AppError::InvalidInput(format!("Invalid Steam Workshop ID or URL: '{}'", input))
+    })?;
+
+    {
+        let cache = details_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((cached_at, details)) = cache.get(&id) {
+            if cached_at.elapsed() < DETAILS_CACHE_TTL {
+                return Ok(details.clone());
+            }
+        }
+    }
+
+    let url = canonical_workshop_url(&id);
+    let details_list = fetch_published_file_details(std::slice::from_ref(&id)).await?;
+
+    let rich = if let Some(detail) = details_list.into_iter().next() {
+        let kind = match detail.file_type {
+            Some(2) => WorkshopItemKind::Collection,
+            Some(_) => WorkshopItemKind::Mod,
+            None => {
+                if detail.title.is_some() {
+                    WorkshopItemKind::Mod
+                } else {
+                    WorkshopItemKind::Unknown
+                }
+            }
+        };
+
+        WorkshopRichDetails {
+            workshop_id: id.clone(),
+            kind,
+            title: detail.title,
+            description: detail.description,
+            preview_url: detail.preview_url,
+            file_size: detail.file_size,
+            subscriptions: detail.subscriptions,
+            favorited: detail.favorited,
+            views: detail.views,
+            time_created: detail.time_created,
+            time_updated: detail.time_updated,
+            supported_versions: detail.supported_versions,
+            required_ids: detail.children,
+            url,
+        }
+    } else {
+        WorkshopRichDetails {
+            workshop_id: id.clone(),
+            kind: WorkshopItemKind::Unknown,
+            title: None,
+            description: None,
+            preview_url: None,
+            file_size: None,
+            subscriptions: None,
+            favorited: None,
+            views: None,
+            time_created: None,
+            time_updated: None,
+            supported_versions: Vec::new(),
+            required_ids: Vec::new(),
+            url,
+        }
+    };
+
+    {
+        let mut cache = details_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if cache.len() >= DETAILS_CACHE_MAX && !cache.contains_key(&id) {
+            cache.retain(|_, (ts, _)| ts.elapsed() < DETAILS_CACHE_TTL);
+            if cache.len() >= DETAILS_CACHE_MAX {
+                if let Some(oldest_key) = cache
+                    .iter()
+                    .min_by_key(|(_, (ts, _))| *ts)
+                    .map(|(k, _)| k.clone())
+                {
+                    cache.remove(&oldest_key);
+                }
+            }
+        }
+        cache.insert(id, (Instant::now(), rich.clone()));
+    }
+
+    Ok(rich)
+}
+
 /// Resolves all child Workshop item IDs in a Steam Workshop collection via `GetCollectionDetails/v1/`
-/// and fetches the collection title via `GetPublishedFileDetails/v1/`.
+/// and fetches the collection title via cached `get_workshop_item_details`.
 pub async fn resolve_collection(collection_id: &str) -> Result<CollectionResolveResult, AppError> {
     let id = extract_workshop_id(collection_id).ok_or_else(|| {
         AppError::InvalidInput(format!("Invalid Steam Workshop collection ID or URL: '{}'", collection_id))
     })?;
 
-    let client = build_http_client()?;
+    let client = shared_http_client();
     let form = [
         ("collectioncount", "1".to_string()),
         ("publishedfileids[0]", id.clone()),
@@ -295,10 +438,9 @@ pub async fn resolve_collection(collection_id: &str) -> Result<CollectionResolve
         }
     }
 
-    let title = fetch_published_file_details(std::slice::from_ref(&id))
+    let title = get_workshop_item_details(&id)
         .await
         .ok()
-        .and_then(|mut list| list.pop())
         .and_then(|d| d.title);
 
     Ok(CollectionResolveResult {
@@ -308,43 +450,17 @@ pub async fn resolve_collection(collection_id: &str) -> Result<CollectionResolve
     })
 }
 
-/// Resolves a Workshop item ID or URL into a `WorkshopItemDetectedEvent` using Steam Web API.
+/// Resolves a Workshop item ID or URL into a `WorkshopItemDetectedEvent`, leveraging the
+/// 30-minute in-memory rich details cache.
 pub async fn resolve_workshop_item(input: &str) -> Result<WorkshopItemDetectedEvent, AppError> {
-    let id = extract_workshop_id(input).ok_or_else(|| {
-        AppError::InvalidInput(format!("Invalid Steam Workshop ID or URL: '{}'", input))
-    })?;
-    let url = canonical_workshop_url(&id);
-
-    let details = fetch_published_file_details(std::slice::from_ref(&id)).await?;
-    if let Some(detail) = details.into_iter().next() {
-        let kind = match detail.file_type {
-            Some(2) => WorkshopItemKind::Collection,
-            Some(_) => WorkshopItemKind::Mod,
-            None => {
-                if detail.title.is_some() {
-                    WorkshopItemKind::Mod
-                } else {
-                    WorkshopItemKind::Unknown
-                }
-            }
-        };
-
-        Ok(WorkshopItemDetectedEvent {
-            workshop_id: id,
-            kind,
-            title: detail.title,
-            url,
-            required_ids: detail.children,
-        })
-    } else {
-        Ok(WorkshopItemDetectedEvent {
-            workshop_id: id,
-            kind: WorkshopItemKind::Unknown,
-            title: None,
-            url,
-            required_ids: Vec::new(),
-        })
-    }
+    let rich = get_workshop_item_details(input).await?;
+    Ok(WorkshopItemDetectedEvent {
+        workshop_id: rich.workshop_id,
+        kind: rich.kind,
+        title: rich.title,
+        url: rich.url,
+        required_ids: rich.required_ids,
+    })
 }
 
 fn parse_http_url(raw: &str) -> Result<Url, AppError> {
