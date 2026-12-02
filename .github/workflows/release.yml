@@ -72,14 +72,14 @@ jobs:
             platform: ubuntu-22.04
             rust_target: ""
             args: "--bundles deb,appimage"
-          - name: macOS (Apple Silicon DMG)
+          - name: macOS (Apple Silicon DMG + Updater)
             platform: macos-latest
             rust_target: aarch64-apple-darwin
-            args: "--target aarch64-apple-darwin --bundles dmg"
-          - name: macOS (Intel x86_64 DMG)
+            args: "--target aarch64-apple-darwin --bundles app,dmg"
+          - name: macOS (Intel x86_64 DMG + Updater)
             platform: macos-latest
             rust_target: x86_64-apple-darwin
-            args: "--target x86_64-apple-darwin --bundles dmg"
+            args: "--target x86_64-apple-darwin --bundles app,dmg"
           - name: Windows (x86_64 MSI + NSIS)
             platform: windows-latest
             rust_target: ""

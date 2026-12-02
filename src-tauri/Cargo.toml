@@ -1,6 +1,6 @@
 [package]
 name = "rimrust"
-version = "0.1.0"
+version = "0.1.1"
 description = "RimRust — Fast, open-source cross-platform RimWorld Mod Manager"
 authors = ["RimRust Contributors"]
 license = "MIT"
