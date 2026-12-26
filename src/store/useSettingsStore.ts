@@ -2,6 +2,11 @@ import { create } from "zustand";
 import * as tauriApi from "../services/tauriApi";
 import type { AppPaths, AppSettings, DetectedPaths } from "../types/settings";
 import type { CommunityRulesStatus } from "../types/validation";
+import {
+  getSystemLanguage,
+  setActiveLanguage,
+  type Language,
+} from "../i18n";
 import { normalizePkgId } from "../utils/modUtils";
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -16,7 +21,19 @@ const DEFAULT_SETTINGS: AppSettings = {
   launchViaSteam: true,
   modColors: {},
   steamcmdPath: null,
+  language: null,
 };
+
+/** Backend first: messages requested after the switch must already be in the new language. */
+async function applyLanguage(language: Language | null): Promise<void> {
+  const active = language ?? getSystemLanguage();
+  try {
+    await tauriApi.setLanguage(active);
+  } catch {
+    // Non-fatal: only backend messages stay in the previous language
+  }
+  setActiveLanguage(active);
+}
 
 function cleanPath(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -37,6 +54,7 @@ interface SettingsState {
   runDetectPaths: () => Promise<DetectedPaths | null>;
   updatePaths: (partial: Partial<AppPaths>) => void;
   saveSettings: (nextSettings?: AppSettings) => Promise<void>;
+  setLanguage: (language: Language | null) => Promise<void>;
   setModColor: (packageId: string, color: string | null) => Promise<void>;
   toggleCommunityRules: (enabled?: boolean) => Promise<void>;
   refreshCommunityRules: () => Promise<CommunityRulesStatus>;
@@ -73,6 +91,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
               modColors: loadedRes.value.modColors ?? {},
             }
           : DEFAULT_SETTINGS;
+
+      await applyLanguage(loaded.language);
 
       const rulesStatus =
         rulesRes.status === "fulfilled" ? rulesRes.value : null;
@@ -207,6 +227,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     };
     await tauriApi.saveSettings(normalized);
     set({ settings: normalized, error: null });
+  },
+
+  setLanguage: async (language) => {
+    const nextSettings: AppSettings = { ...get().settings, language };
+    set({ settings: nextSettings });
+    await applyLanguage(language);
+    try {
+      await tauriApi.saveSettings(nextSettings);
+    } catch (err) {
+      set({ error: tauriApi.formatError(err) });
+    }
   },
 
   setModColor: async (packageId, color) => {

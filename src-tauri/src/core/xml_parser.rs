@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -173,7 +174,11 @@ pub fn parse_mod_dir(mod_dir: &Path, source: ModSource, game_version: &str) -> M
     let Some(about_xml_path) = about_xml else {
         warnings.push(ModParseWarning {
             code: "MissingAboutXml".to_string(),
-            message: format!("About/About.xml was not found in '{}'", folder_name),
+            message: tr!(
+                "'{}' klasöründe About/About.xml bulunamadı",
+                "About/About.xml was not found in '{}'",
+                folder_name
+            ),
         });
         return ModMetadata {
             uid,
@@ -202,7 +207,7 @@ pub fn parse_mod_dir(mod_dir: &Path, source: ModSource, game_version: &str) -> M
         Err(err) => {
             warnings.push(ModParseWarning {
                 code: "MalformedXml".to_string(),
-                message: format!("Failed to read About.xml: {}", err),
+                message: tr!("About.xml okunamadı: {}", "Failed to read About.xml: {}", err),
             });
             return ModMetadata {
                 uid,
@@ -338,7 +343,8 @@ fn parse_about_xml_str(
                 if let Some(pos) = tag_stack.iter().rposition(|t| t == &end_tag) {
                     if pos + 1 < tag_stack.len() {
                         record_malformed(
-                            format!(
+                            tr!(
+                                "</{}> kapanmadan önce kapatılmamış XML etiketi var",
                                 "Unclosed XML element(s) before closing </{}>",
                                 end_tag
                             ),
@@ -349,7 +355,11 @@ fn parse_about_xml_str(
                     }
                 } else {
                     record_malformed(
-                        format!("Unexpected closing tag </{}>", end_tag),
+                        tr!(
+                            "Beklenmeyen kapanış etiketi </{}>",
+                            "Unexpected closing tag </{}>",
+                            end_tag
+                        ),
                         &mut warnings,
                     );
                     continue;
@@ -503,7 +513,11 @@ fn parse_about_xml_str(
             Ok(Event::Eof) => {
                 if !tag_stack.is_empty() {
                     record_malformed(
-                        format!("Unclosed XML tags at end of file: {:?}", tag_stack),
+                        tr!(
+                            "Dosya sonunda kapatılmamış XML etiketleri var: {:?}",
+                            "Unclosed XML tags at end of file: {:?}",
+                            tag_stack
+                        ),
                         &mut warnings,
                     );
                 }
@@ -512,7 +526,11 @@ fn parse_about_xml_str(
             Ok(_) => {}
             Err(err) => {
                 record_malformed(
-                    format!("XML syntax error at position {}: {}", reader.error_position(), err),
+                    tr!(
+                        "{}. konumda XML yazım hatası: {}",
+                        "XML syntax error at position {}: {}",
+                        reader.error_position(), err
+                    ),
                     &mut warnings,
                 );
                 break;
@@ -534,7 +552,8 @@ fn parse_about_xml_str(
     if package_id.is_empty() {
         warnings.push(ModParseWarning {
             code: "MissingPackageId".to_string(),
-            message: format!(
+            message: tr!(
+                "'{}' modunun About.xml dosyasında <packageId> yok, geçici bir kimlik oluşturuldu",
                 "About.xml for '{}' is missing <packageId>; synthesized fallback ID",
                 name
             ),

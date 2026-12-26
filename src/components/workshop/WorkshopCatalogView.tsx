@@ -1,3 +1,4 @@
+import { getLocale, t, useT } from "../../i18n";
 import {
   CheckCircle2,
   Clock,
@@ -63,11 +64,12 @@ function formatFileSizeMb(bytes: number | null): string | null {
 function formatSubscribers(n: number | null): string | null {
   if (n === null || n === undefined) return null;
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}B`;
+  if (n >= 1_000) return t("{0}B", (n / 1_000).toFixed(1));
   return String(n);
 }
 
 export function WorkshopCatalogView() {
+  const t = useT();
   const catalogStatus = useDownloadStore((s) => s.catalogStatus);
   const isUpdatingCatalog = useDownloadStore((s) => s.isUpdatingCatalog);
   const catalogQuery = useDownloadStore((s) => s.catalogQuery);
@@ -279,7 +281,7 @@ export function WorkshopCatalogView() {
   const handleCopyWorkshopId = async (id: string) => {
     try {
       await navigator.clipboard.writeText(id);
-      showToast("info", `Workshop ID kopyalandı: #${id}`, 2000);
+      showToast("info", t("Workshop ID kopyalandı: #{0}", id), 2000);
     } catch {
       // Ignore clipboard failure
     }
@@ -296,12 +298,10 @@ export function WorkshopCatalogView() {
 
           <div className="space-y-1.5">
             <h2 className="text-base font-semibold text-zinc-100">
-              Limitsiz RimWorld Mod Kataloğu (45.000+ Mod)
+              {t("Limitsiz RimWorld Mod Kataloğu (45.000+ Mod)")}
             </h2>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Steam&apos;e giriş yapmadan ve 429 hız sınırına takılmadan tüm
-              RimWorld Workshop modlarını milisaniyeler içinde ara ve SteamCMD
-              ile tek tıkla indir. (~6 MB tek seferlik önbellek indirilir.)
+              {t("Steam'e giriş yapmadan ve 429 hız sınırına takılmadan tüm RimWorld Workshop modlarını milisaniyeler içinde ara ve SteamCMD ile tek tıkla indir. (~6 MB tek seferlik önbellek indirilir.)")}
             </p>
           </div>
 
@@ -319,8 +319,8 @@ export function WorkshopCatalogView() {
               )}
               <span>
                 {isUpdatingCatalog
-                  ? "Katalog İndiriliyor..."
-                  : "Kataloğu İndir ve Başlat"}
+                  ? t("Katalog İndiriliyor...")
+                  : t("Kataloğu İndir ve Başlat")}
               </span>
             </button>
 
@@ -330,7 +330,7 @@ export function WorkshopCatalogView() {
               className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
             >
               <Globe className="w-3.5 h-3.5" />
-              <span>Veya Web Tarayıcı Moduna Geç</span>
+              <span>{t("Veya Web Tarayıcı Moduna Geç")}</span>
             </button>
           </div>
         </div>
@@ -365,14 +365,14 @@ export function WorkshopCatalogView() {
               type="text"
               value={catalogQuery}
               onChange={(e) => setCatalogQuery(e.target.value)}
-              placeholder="45.000+ modda anında ara... (ad, yapımcı, packageId, Turkish)"
+              placeholder={t("45.000+ modda anında ara... (ad, yapımcı, packageId, Turkish)")}
               className="w-full h-7 pl-8 pr-6 rounded-md bg-[#0e0e12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none"
             />
             {catalogQuery && (
               <button
                 type="button"
                 onClick={() => setCatalogQuery("")}
-                aria-label="Aramayı temizle"
+                aria-label={t("Aramayı temizle")}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
               >
                 <X className="w-3.5 h-3.5" />
@@ -383,7 +383,7 @@ export function WorkshopCatalogView() {
           {/* Version Pills */}
           <div
             role="group"
-            aria-label="Sürüm filtresi"
+            aria-label={t("Sürüm filtresi")}
             className="flex items-center gap-0.5 text-[11px]"
           >
             {(["all", "1.6", "1.5", "1.4"] as const).map((ver) => (
@@ -397,7 +397,7 @@ export function WorkshopCatalogView() {
                     : "text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800/40"
                 }`}
               >
-                {ver === "all" ? "Tümü" : ver}
+                {ver === "all" ? t("Tümü") : ver}
               </button>
             ))}
           </div>
@@ -407,28 +407,28 @@ export function WorkshopCatalogView() {
           {/* Type / Tag Pills */}
           <div
             role="group"
-            aria-label="Kategori filtresi"
+            aria-label={t("Kategori filtresi")}
             className="flex items-center gap-0.5 text-[11px]"
           >
             {(
               [
-                { id: "all", label: "Tümü" },
+                { id: "all", label: t("Tümü") },
                 { id: "Mod", label: "Mod" },
-                { id: "Translation", label: "Çeviri" },
-                { id: "Scenario", label: "Senaryo" },
+                { id: "Translation", label: t("Çeviri") },
+                { id: "Scenario", label: t("Senaryo") },
               ] as { id: CatalogTagFilter; label: string }[]
-            ).map((t) => (
+            ).map((tag) => (
               <button
-                key={t.id}
+                key={tag.id}
                 type="button"
-                onClick={() => setCatalogTag(t.id)}
+                onClick={() => setCatalogTag(tag.id)}
                 className={`px-2 py-0.5 rounded transition-colors ${
-                  catalogTag === t.id
+                  catalogTag === tag.id
                     ? "bg-zinc-800 text-zinc-100 font-medium"
                     : "text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800/40"
                 }`}
               >
-                {t.label}
+                {tag.label}
               </button>
             ))}
           </div>
@@ -438,16 +438,16 @@ export function WorkshopCatalogView() {
         <div className="flex items-center gap-2 shrink-0 text-[11px] text-zinc-500">
           <span className="font-mono tabular-nums">
             {isSearching
-              ? "Aranıyor..."
-              : `${totalMatches.toLocaleString("tr-TR")} sonuç`}
+              ? t("Aranıyor...")
+              : t("{0} sonuç", totalMatches.toLocaleString(getLocale()))}
           </span>
 
           <button
             type="button"
             disabled={isUpdatingCatalog}
             onClick={() => void updateCatalog()}
-            title={`Kataloğu Güncelle (${catalogStatus.modCount.toLocaleString("tr-TR")} mod • Son güncelleme: ${formatRelativeTimestamp(catalogStatus.updatedAt)})`}
-            aria-label="Kataloğu Güncelle"
+            title={t("Kataloğu Güncelle ({0} mod • Son güncelleme: {1})", catalogStatus.modCount.toLocaleString(getLocale()), formatRelativeTimestamp(catalogStatus.updatedAt))}
+            aria-label={t("Kataloğu Güncelle")}
             className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 disabled:opacity-45 transition-colors"
           >
             <RefreshCw
@@ -466,10 +466,9 @@ export function WorkshopCatalogView() {
           {items.length === 0 && !isSearching ? (
             <div className="h-full flex flex-col items-center justify-center gap-2 p-8 text-center text-xs text-zinc-500">
               <Search className="w-7 h-7 text-zinc-700" />
-              <p className="text-zinc-400 font-medium">Sonuç bulunamadı</p>
+              <p className="text-zinc-400 font-medium">{t("Sonuç bulunamadı")}</p>
               <p className="max-w-xs leading-relaxed">
-                Farklı bir anahtar kelime deneyin veya sürüm/kategori filtresini
-                &ldquo;Tümü&rdquo; yapın.
+                {t("Farklı bir anahtar kelime deneyin veya sürüm/kategori filtresini “Tümü” yapın.")}
               </p>
             </div>
           ) : (
@@ -513,7 +512,7 @@ export function WorkshopCatalogView() {
                         {isInstalled && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-medium shrink-0">
                             <CheckCircle2 className="w-2.5 h-2.5" />
-                            Kurulu
+                            {t("Kurulu")}
                           </span>
                         )}
                       </div>
@@ -536,7 +535,7 @@ export function WorkshopCatalogView() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {workshopDepCount > 0 && (
                         <span
-                          title={`${workshopDepCount} Workshop bağımlılığı`}
+                          title={t("{0} Workshop bağımlılığı", workshopDepCount)}
                           className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-800/70 text-[10px] font-mono text-zinc-400"
                         >
                           <Link2 className="w-2.5 h-2.5" />
@@ -574,10 +573,10 @@ export function WorkshopCatalogView() {
                         }}
                         title={
                           isInstalled
-                            ? `${item.name} — Yeniden İndir`
-                            : `${item.name} — Kuyruğa Ekle`
+                            ? t("{0} — Yeniden İndir", item.name)
+                            : t("{0} — Kuyruğa Ekle", item.name)
                         }
-                        aria-label={`${item.name} indir`}
+                        aria-label={t("{0} indir", item.name)}
                         className="p-1.5 rounded-md text-zinc-500 group-hover:text-zinc-200 hover:bg-emerald-600/90 hover:text-zinc-950 transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -599,8 +598,7 @@ export function WorkshopCatalogView() {
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     )}
                     <span>
-                      Daha Fazla Yükle ({items.length} /{" "}
-                      {totalMatches.toLocaleString("tr-TR")})
+                      {t("Daha Fazla Yükle ({0} / {1})", items.length, totalMatches.toLocaleString(getLocale()))}
                     </span>
                   </button>
                 </div>
@@ -614,10 +612,9 @@ export function WorkshopCatalogView() {
           {!selectedCatalogId ? (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-zinc-500 gap-2">
               <Package className="w-8 h-8 text-zinc-700" />
-              <p className="font-medium text-zinc-400">Önizleme için mod seç</p>
+              <p className="font-medium text-zinc-400">{t("Önizleme için mod seç")}</p>
               <p className="text-[11px] text-zinc-500 max-w-xs leading-relaxed">
-                Soldaki listeden herhangi bir moda tıklayarak kapak görselini,
-                bağımlılıklarını ve açıklamasını anında görüntüle.
+                {t("Soldaki listeden herhangi bir moda tıklayarak kapak görselini, bağımlılıklarını ve açıklamasını anında görüntüle.")}
               </p>
             </div>
           ) : (
@@ -627,26 +624,26 @@ export function WorkshopCatalogView() {
                 {selectedDetails?.previewUrl && !previewImgError ? (
                   <img
                     src={selectedDetails.previewUrl}
-                    alt={`${selectedTitle} önizleme`}
+                    alt={t("{0} önizleme", selectedTitle)}
                     onError={() => setPreviewImgError(true)}
                     className="w-full h-full object-cover"
                   />
                 ) : isLoadingDetails ? (
                   <div className="flex flex-col items-center gap-1.5 text-zinc-500">
                     <Loader2 className="w-5 h-5 animate-spin text-amber-400" />
-                    <span className="text-[11px]">Detaylar yükleniyor...</span>
+                    <span className="text-[11px]">{t("Detaylar yükleniyor...")}</span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-1.5 text-zinc-600">
                     <ImageOff className="w-6 h-6" />
-                    <span className="text-[11px]">Önizleme görseli yok</span>
+                    <span className="text-[11px]">{t("Önizleme görseli yok")}</span>
                   </div>
                 )}
 
                 {selectedIsInstalled && (
                   <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-950/85 text-emerald-300 backdrop-blur-sm">
                     <CheckCircle2 className="w-3 h-3" />
-                    Kurulu
+                    {t("Kurulu")}
                   </span>
                 )}
               </div>
@@ -661,13 +658,13 @@ export function WorkshopCatalogView() {
                   <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
                     <span className="truncate">
                       {selectedEntry?.authors
-                        ? `Yapımcı: ${selectedEntry.authors}`
+                        ? t("Yapımcı: {0}", selectedEntry.authors)
                         : "Steam Workshop"}
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopyWorkshopId(selectedCatalogId)}
-                      title="Workshop ID kopyala"
+                      title={t("Workshop ID kopyala")}
                       className="inline-flex items-center gap-1 font-mono text-zinc-400 hover:text-amber-300 shrink-0 transition-colors"
                     >
                       <span>#{selectedCatalogId}</span>
@@ -689,7 +686,7 @@ export function WorkshopCatalogView() {
                   >
                     <PackagePlus className="w-3.5 h-3.5" />
                     <span>
-                      {selectedIsInstalled ? "Yeniden İndir" : "Kuyruğa Ekle"}
+                      {selectedIsInstalled ? t("Yeniden İndir") : t("Kuyruğa Ekle")}
                     </span>
                   </button>
 
@@ -715,7 +712,7 @@ export function WorkshopCatalogView() {
                     >
                       <Link2 className="w-3.5 h-3.5" />
                       <span>
-                        + {selectedWorkshopDeps.length} Bağımlılıkla Ekle
+                        {t("+ {0} Bağımlılıkla Ekle", selectedWorkshopDeps.length)}
                       </span>
                     </button>
                   )}
@@ -725,11 +722,11 @@ export function WorkshopCatalogView() {
                     onClick={() =>
                       openInWorkshopBrowser(getWorkshopUrl(selectedCatalogId))
                     }
-                    title="Yorumlar ve tartışmalar için Web Tarayıcı modunda aç"
+                    title={t("Yorumlar ve tartışmalar için Web Tarayıcı modunda aç")}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs text-zinc-300 bg-zinc-800/80 hover:bg-zinc-700 transition-colors"
                   >
                     <Globe className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>Web&apos;de Aç</span>
+                    <span>{t("Web'de Aç")}</span>
                   </button>
                 </div>
 
@@ -745,7 +742,7 @@ export function WorkshopCatalogView() {
                     {subsLabel && (
                       <span className="inline-flex items-center gap-1">
                         <Users className="w-3 h-3 text-zinc-500" />
-                        {subsLabel} abone
+                        {t("{0} abone", subsLabel)}
                       </span>
                     )}
                     {selectedDetails?.timeUpdated && (
@@ -758,7 +755,7 @@ export function WorkshopCatalogView() {
 
                   {selectedVersions.length > 0 && (
                     <div className="flex items-center gap-1 flex-wrap pt-1 border-t border-zinc-800/70">
-                      <span className="text-zinc-500 mr-1">Sürümler:</span>
+                      <span className="text-zinc-500 mr-1">{t("Sürümler:")}</span>
                       {selectedVersions.map((ver) => {
                         const matches =
                           Boolean(normGameVer) &&
@@ -787,8 +784,7 @@ export function WorkshopCatalogView() {
                     <h4 className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 flex items-center gap-1">
                       <Link2 className="w-3 h-3" />
                       <span>
-                        Bağımlılıklar (
-                        {officialDlcDeps.length + selectedWorkshopDeps.length})
+                        {t("Bağımlılıklar ({0})", officialDlcDeps.length + selectedWorkshopDeps.length)}
                       </span>
                     </h4>
                     <div className="space-y-1">
@@ -811,7 +807,7 @@ export function WorkshopCatalogView() {
                                   : "bg-amber-500/15 text-amber-300"
                               }`}
                             >
-                              {hasDlc ? "DLC Kurulu" : "Resmi DLC"}
+                              {hasDlc ? t("DLC Kurulu") : t("Resmi DLC")}
                             </span>
                           </div>
                         );
@@ -834,7 +830,7 @@ export function WorkshopCatalogView() {
                             {depInstalled ? (
                               <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-400 shrink-0">
                                 <CheckCircle2 className="w-3 h-3" />
-                                Kurulu
+                                {t("Kurulu")}
                               </span>
                             ) : (
                               <button
@@ -846,7 +842,7 @@ export function WorkshopCatalogView() {
                                 }
                                 className="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-emerald-600/90 hover:text-zinc-950 text-zinc-300 text-[10px] transition-colors shrink-0"
                               >
-                                İndir
+                                {t("İndir")}
                               </button>
                             )}
                           </div>
@@ -859,13 +855,13 @@ export function WorkshopCatalogView() {
                 {/* Cleaned Description */}
                 <div className="space-y-1.5">
                   <h4 className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-                    Açıklama
+                    {t("Açıklama")}
                   </h4>
                   <div className="rounded-md bg-[#0e0e12]/65 p-2.5 text-xs text-zinc-300/90 leading-relaxed whitespace-pre-wrap break-words select-text">
                     {isLoadingDetails && !cleanedDescription
-                      ? "Açıklama yükleniyor..."
+                      ? t("Açıklama yükleniyor...")
                       : cleanedDescription ||
-                        "Bu mod için Steam Workshop açıklaması bulunamadı."}
+                        t("Bu mod için Steam Workshop açıklaması bulunamadı.")}
                   </div>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+use crate::tr;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
@@ -241,7 +242,7 @@ pub fn sort_active_mods_with_user_rules(
                 harmony_idx,
                 other,
                 PRIORITY_HIGH,
-                "Harmony must load first".to_string(),
+                tr!("Harmony en önce yüklenmeli", "Harmony must load first"),
             );
         }
     }
@@ -257,7 +258,7 @@ pub fn sort_active_mods_with_user_rules(
             pair[0],
             pair[1],
             PRIORITY_HIGH,
-            "Official RimWorld load order".to_string(),
+            tr!("resmi RimWorld sırası", "Official RimWorld load order"),
         );
     }
 
@@ -278,7 +279,11 @@ pub fn sort_active_mods_with_user_rules(
                     dep_idx,
                     node_idx,
                     PRIORITY_HIGH,
-                    format!("modDependency ({} depends on {})", pkg_id, dep_id),
+                    tr!(
+                        "modDependency ({}, {} moduna bağımlı)",
+                        "modDependency ({} depends on {})",
+                        pkg_id, dep_id
+                    ),
                 );
             }
         }
@@ -291,7 +296,11 @@ pub fn sort_active_mods_with_user_rules(
                     other_idx,
                     node_idx,
                     PRIORITY_HIGH,
-                    format!("forceLoadAfter ({} after {})", pkg_id, other_id),
+                    tr!(
+                        "forceLoadAfter ({}, {} modundan sonra)",
+                        "forceLoadAfter ({} after {})",
+                        pkg_id, other_id
+                    ),
                 );
             }
         }
@@ -304,7 +313,11 @@ pub fn sort_active_mods_with_user_rules(
                     node_idx,
                     other_idx,
                     PRIORITY_HIGH,
-                    format!("forceLoadBefore ({} before {})", pkg_id, other_id),
+                    tr!(
+                        "forceLoadBefore ({}, {} modundan önce)",
+                        "forceLoadBefore ({} before {})",
+                        pkg_id, other_id
+                    ),
                 );
             }
         }
@@ -317,7 +330,11 @@ pub fn sort_active_mods_with_user_rules(
                     other_idx,
                     node_idx,
                     PRIORITY_MEDIUM,
-                    format!("About.xml loadAfter ({} after {})", pkg_id, other_id),
+                    tr!(
+                        "About.xml loadAfter ({}, {} modundan sonra)",
+                        "About.xml loadAfter ({} after {})",
+                        pkg_id, other_id
+                    ),
                 );
             }
         }
@@ -330,7 +347,11 @@ pub fn sort_active_mods_with_user_rules(
                     node_idx,
                     other_idx,
                     PRIORITY_MEDIUM,
-                    format!("About.xml loadBefore ({} before {})", pkg_id, other_id),
+                    tr!(
+                        "About.xml loadBefore ({}, {} modundan önce)",
+                        "About.xml loadBefore ({} before {})",
+                        pkg_id, other_id
+                    ),
                 );
             }
         }
@@ -353,7 +374,11 @@ pub fn sort_active_mods_with_user_rules(
                         other_idx,
                         node_idx,
                         PRIORITY_LOW,
-                        format!("Community rule loadAfter ({} after {})", pkg_id, other),
+                        tr!(
+                            "topluluk kuralı loadAfter ({}, {} modundan sonra)",
+                            "Community rule loadAfter ({} after {})",
+                            pkg_id, other
+                        ),
                     );
                 }
             }
@@ -365,7 +390,11 @@ pub fn sort_active_mods_with_user_rules(
                         node_idx,
                         other_idx,
                         PRIORITY_LOW,
-                        format!("Community rule loadBefore ({} before {})", pkg_id, other),
+                        tr!(
+                            "topluluk kuralı loadBefore ({}, {} modundan önce)",
+                            "Community rule loadBefore ({} before {})",
+                            pkg_id, other
+                        ),
                     );
                 }
             }
@@ -398,7 +427,11 @@ pub fn sort_active_mods_with_user_rules(
                         target_idx,
                         node_idx,
                         PRIORITY_USER,
-                        format!("User rule loadAfter ({} after {})", pkg_id, target_id),
+                        tr!(
+                            "özel kural loadAfter ({}, {} modundan sonra)",
+                            "User rule loadAfter ({} after {})",
+                            pkg_id, target_id
+                        ),
                     );
                 }
                 UserRuleKind::LoadBefore => {
@@ -407,7 +440,11 @@ pub fn sort_active_mods_with_user_rules(
                         node_idx,
                         target_idx,
                         PRIORITY_USER,
-                        format!("User rule loadBefore ({} before {})", pkg_id, target_id),
+                        tr!(
+                            "özel kural loadBefore ({}, {} modundan önce)",
+                            "User rule loadBefore ({} before {})",
+                            pkg_id, target_id
+                        ),
                     );
                 }
                 UserRuleKind::LoadTop | UserRuleKind::LoadBottom => {}
@@ -527,7 +564,8 @@ pub fn sort_active_mods_with_user_rules(
             graph.remove_edge(edge_to_remove);
             in_degree[dst.index()] = in_degree[dst.index()].saturating_sub(1);
 
-            warnings.push(format!(
+            warnings.push(tr!(
+                "Bağımlılık döngüsü, '{}' -> '{}' kuralı yok sayılarak çözüldü ({}).",
                 "Dependency cycle broken by ignoring rule '{}' -> '{}' ({}).",
                 src_id, dst_id, reason
             ));

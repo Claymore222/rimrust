@@ -1,3 +1,4 @@
+use crate::{i18n, tr};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
@@ -145,8 +146,10 @@ pub async fn save_mods_config(
             .config_dir
             .ok_or_else(|| {
                 AppError::PathNotFound(
-                    "RimWorld Config directory is not configured and could not be auto-detected"
-                        .to_string(),
+                    tr!(
+                        "RimWorld Config klasörü ayarlanmamış ve otomatik bulunamadı",
+                        "RimWorld Config directory is not configured and could not be auto-detected",
+                    ),
                 )
             })?,
     };
@@ -196,6 +199,12 @@ pub fn load_settings(app: AppHandle, state: State<'_, AppState>) -> Result<AppSe
     }
 
     Ok(settings)
+}
+
+/// Sets the language of backend messages. The choice itself is stored by `save_settings`.
+#[tauri::command]
+pub fn set_language(language: String) {
+    i18n::set_language(&language);
 }
 
 #[tauri::command]
@@ -414,7 +423,11 @@ pub async fn delete_mod(
             .iter()
             .find(|m| m.uid == mod_uid)
             .cloned()
-            .ok_or_else(|| AppError::PathNotFound(format!("Mod bulunamadı: {}", mod_uid)))?;
+            .ok_or_else(|| AppError::PathNotFound(tr!(
+                "Mod bulunamadı: {}",
+                "Mod not found: {}",
+                mod_uid
+            )))?;
 
         let allowed_root = match found.source {
             ModSource::Official => None,
@@ -437,13 +450,19 @@ pub async fn delete_mod(
 
     if mod_info.source == ModSource::Official {
         return Err(AppError::InvalidInput(
-            "Core ve resmi RimWorld DLC'leri silinemez.".to_string(),
+            tr!(
+                "Core ve resmi RimWorld DLC'leri silinemez.",
+                "Core and the official RimWorld DLCs cannot be deleted.",
+            ),
         ));
     }
 
     let allowed_root_str = allowed_root_opt.ok_or_else(|| {
         AppError::PathNotFound(
-            "İzin verilen mod dizini yapılandırılmamış; silme işlemi iptal edildi.".to_string(),
+            tr!(
+                "İzin verilen mod dizini yapılandırılmamış; silme işlemi iptal edildi.",
+                "No allowed mod folder is configured, so nothing was deleted.",
+            ),
         )
     })?;
 

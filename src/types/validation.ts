@@ -1,6 +1,7 @@
 export type IssueSeverity = 'error' | 'warning';
 
 export type IssueKind =
+  | 'missingMod'
   | 'missingDependency'
   | 'incompatibleMod'
   | 'versionMismatch'

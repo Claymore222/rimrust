@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { create } from "zustand";
 import * as tauriApi from "../services/tauriApi";
 import type { AppUpdateAvailable } from "../services/tauriApi";
@@ -76,7 +77,7 @@ export const useAppUpdateStore = create<AppUpdateState>((set, get) => ({
         if (!silent) {
           useModStore
             .getState()
-            .showToast("info", `Yeni RimRust sürümü mevcut: v${update.version}`, 3600);
+            .showToast("info", t("Yeni RimRust sürümü mevcut: v{0}", update.version), 3600);
         }
         return update;
       }
@@ -91,7 +92,7 @@ export const useAppUpdateStore = create<AppUpdateState>((set, get) => ({
           .getState()
           .showToast(
             "success",
-            `RimRust güncel (v${get().currentVersion}).`,
+            t("RimRust güncel (v{0}).", get().currentVersion),
             2800,
           );
       }
@@ -103,7 +104,7 @@ export const useAppUpdateStore = create<AppUpdateState>((set, get) => ({
       }
 
       const detail = tauriApi.formatError(err);
-      const message = `Güncelleme denetlenemedi: ${detail}`;
+      const message = t("Güncelleme denetlenemedi: {0}", detail);
       set({
         status: "error",
         errorMessage: message,
@@ -158,7 +159,7 @@ export const useAppUpdateStore = create<AppUpdateState>((set, get) => ({
       });
     } catch (err) {
       const detail = tauriApi.formatError(err);
-      const message = `Güncelleme kurulamadı: ${detail}`;
+      const message = t("Güncelleme kurulamadı: {0}", detail);
       set({
         status: "error",
         errorMessage: message,

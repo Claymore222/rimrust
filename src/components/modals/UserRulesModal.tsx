@@ -1,3 +1,4 @@
+import { useT, type MessageKey } from "../../i18n";
 import {
   ArrowDownToLine,
   ArrowUpDown,
@@ -16,7 +17,7 @@ import { normalizePkgId } from "../../utils/modUtils";
 
 const RULE_KIND_META: Record<
   UserRuleKind,
-  { label: string; shortLabel: string; needsTarget: boolean }
+  { label: MessageKey; shortLabel: MessageKey; needsTarget: boolean }
 > = {
   loadAfter: {
     label: "Şundan Sonra Yükle (loadAfter)",
@@ -41,6 +42,7 @@ const RULE_KIND_META: Record<
 };
 
 export function UserRulesModal() {
+  const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const isOpen = useProfileStore((s) => s.isUserRulesOpen);
@@ -186,11 +188,10 @@ export function UserRulesModal() {
               id="user-rules-title"
               className="text-sm font-semibold text-zinc-100"
             >
-              Özel Sıralama Kuralları
+              {t("Özel Sıralama Kuralları")}
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Otomatik sıralamada her zaman uygulanacak kişisel yükleme
-              kuralları tanımlayın.
+              {t("Otomatik sıralamada her zaman uygulanacak kişisel yükleme kuralları tanımlayın.")}
             </p>
           </div>
         </div>
@@ -198,7 +199,7 @@ export function UserRulesModal() {
         <button
           type="button"
           onClick={closeUserRules}
-          aria-label="Kapat"
+          aria-label={t("Kapat")}
           className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
         >
           <X className="w-4 h-4" />
@@ -210,7 +211,7 @@ export function UserRulesModal() {
         {/* Add New Rule Form */}
         <section className="space-y-2.5">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            Yeni Kural Ekle
+            {t("Yeni Kural Ekle")}
           </h2>
 
           <form
@@ -223,7 +224,7 @@ export function UserRulesModal() {
                   htmlFor="rule-source-mod"
                   className="text-xs font-medium text-zinc-300"
                 >
-                  Kaynak Mod
+                  {t("Kaynak Mod")}
                 </label>
                 <select
                   id="rule-source-mod"
@@ -231,7 +232,7 @@ export function UserRulesModal() {
                   onChange={(e) => setSourcePkgId(e.target.value)}
                   className="w-full h-8 px-2.5 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-100 outline-none"
                 >
-                  <option value="">Mod seçin...</option>
+                  <option value="">{t("Mod seçin...")}</option>
                   {uniqueMods.map((m) => (
                     <option key={m.packageId} value={m.packageId}>
                       {m.name} ({m.packageId})
@@ -245,7 +246,7 @@ export function UserRulesModal() {
                   htmlFor="rule-kind"
                   className="text-xs font-medium text-zinc-300"
                 >
-                  Kural Türü
+                  {t("Kural Türü")}
                 </label>
                 <select
                   id="rule-kind"
@@ -255,7 +256,7 @@ export function UserRulesModal() {
                 >
                   {(Object.keys(RULE_KIND_META) as UserRuleKind[]).map((k) => (
                     <option key={k} value={k}>
-                      {RULE_KIND_META[k].label}
+                      {t(RULE_KIND_META[k].label)}
                     </option>
                   ))}
                 </select>
@@ -268,7 +269,7 @@ export function UserRulesModal() {
                   htmlFor="rule-target-mod"
                   className="text-xs font-medium text-zinc-300"
                 >
-                  Hedef Mod
+                  {t("Hedef Mod")}
                 </label>
                 <select
                   id="rule-target-mod"
@@ -276,7 +277,7 @@ export function UserRulesModal() {
                   onChange={(e) => setTargetPkgId(e.target.value)}
                   className="w-full h-8 px-2.5 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-100 outline-none"
                 >
-                  <option value="">Hedef mod seçin...</option>
+                  <option value="">{t("Hedef mod seçin...")}</option>
                   {uniqueMods
                     .filter((m) => m.packageId !== sourcePkgId)
                     .map((m) => (
@@ -293,7 +294,7 @@ export function UserRulesModal() {
                 type="text"
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Not (isteğe bağlı — örn. yama çakışması nedeniyle)"
+                placeholder={t("Not (isteğe bağlı — örn. yama çakışması nedeniyle)")}
                 className="flex-1 min-w-[200px] h-8 px-2.5 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none"
               />
               <button
@@ -306,7 +307,7 @@ export function UserRulesModal() {
                 ) : (
                   <Plus className="w-3.5 h-3.5" />
                 )}
-                <span>Kural Ekle</span>
+                <span>{t("Kural Ekle")}</span>
               </button>
             </div>
           </form>
@@ -316,7 +317,7 @@ export function UserRulesModal() {
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              Kayıtlı Kurallar ({userRules.length})
+              {t("Kayıtlı Kurallar ({0})", userRules.length)}
             </h2>
             {isLoading && (
               <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-500" />
@@ -325,9 +326,7 @@ export function UserRulesModal() {
 
           {userRules.length === 0 ? (
             <div className="rounded-lg bg-[#111116] border border-zinc-800/80 p-6 text-center text-xs text-zinc-500">
-              Henüz özel sıralama kuralı tanımlanmadı. Yukarıdan veya herhangi
-              bir moda sağ tıklayıp &ldquo;Özel Sıralama Kuralı...&rdquo;
-              seçerek ekleyebilirsiniz.
+              {t("Henüz özel sıralama kuralı tanımlanmadı. Yukarıdan veya herhangi bir moda sağ tıklayıp “Özel Sıralama Kuralı...” seçerek ekleyebilirsiniz.")}
             </div>
           ) : (
             <div className="rounded-lg bg-[#111116] border border-zinc-800/80 divide-y divide-zinc-800/70 max-h-64 overflow-y-auto">
@@ -350,7 +349,7 @@ export function UserRulesModal() {
                           ) : rule.kind === "loadBottom" ? (
                             <ArrowDownToLine className="w-2.5 h-2.5" />
                           ) : null}
-                          {meta.shortLabel}
+                          {t(meta.shortLabel)}
                         </span>
 
                         {rule.targetPackageId && (
@@ -380,8 +379,8 @@ export function UserRulesModal() {
                     <button
                       type="button"
                       onClick={() => void removeUserRule(rule.id)}
-                      title="Kuralı sil"
-                      aria-label="Kuralı sil"
+                      title={t("Kuralı sil")}
+                      aria-label={t("Kuralı sil")}
                       className="p-1.5 rounded-md text-zinc-500 hover:text-rose-300 hover:bg-rose-500/12 transition-colors shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -401,7 +400,7 @@ export function UserRulesModal() {
           onClick={closeUserRules}
           className="px-4 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
         >
-          Kapat
+          {t("Kapat")}
         </button>
       </div>
     </dialog>

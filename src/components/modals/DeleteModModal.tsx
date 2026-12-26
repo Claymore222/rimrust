@@ -1,3 +1,5 @@
+import { useT } from "../../i18n";
+import { RichText } from "../../i18n/RichText";
 import {
   AlertTriangle,
   ExternalLink,
@@ -12,6 +14,7 @@ import { useSettingsStore } from "../../store/useSettingsStore";
 import { getSourceLabel, getWorkshopUrl } from "../../utils/modUtils";
 
 export function DeleteModModal() {
+  const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const pendingDeleteMod = useModStore((s) => s.pendingDeleteMod);
@@ -100,7 +103,7 @@ export function DeleteModModal() {
         getWorkshopUrl(pendingDeleteMod.publishedFileId),
       );
     } catch (err) {
-      showToast("error", `Bağlantı açılamadı: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Bağlantı açılamadı: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -121,7 +124,7 @@ export function DeleteModModal() {
             id="delete-mod-title"
             className="text-sm font-semibold text-zinc-100"
           >
-            Modu Sil
+            {t("Modu Sil")}
           </h1>
         </div>
 
@@ -129,7 +132,7 @@ export function DeleteModModal() {
           type="button"
           disabled={isDeletingMod}
           onClick={() => setPendingDeleteMod(null)}
-          aria-label="Kapat"
+          aria-label={t("Kapat")}
           className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 disabled:opacity-40 transition-colors"
         >
           <X className="w-4 h-4" />
@@ -158,7 +161,7 @@ export function DeleteModModal() {
 
             <div className="pt-2 border-t border-zinc-800/70 space-y-1">
               <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-                Silinecek Klasör
+                {t("Silinecek Klasör")}
               </div>
               <div className="text-[11px] font-mono text-zinc-300 bg-[#0d0d12] border border-zinc-800/80 rounded-md px-2.5 py-1.5 break-all select-text">
                 {pendingDeleteMod.path}
@@ -171,17 +174,27 @@ export function DeleteModModal() {
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p>
-                  Bu mod Steam Workshop klasöründe (
-                  <code className="font-mono text-amber-300">294100</code>).
-                  Steam aboneliğin devam ediyorsa Steam istemcisi modu tekrar
-                  indirebilir; kalıcı kaldırmak için Steam&apos;den abonelikten
-                  çıkman gerekir.
+                  <RichText
+                    text={t(
+                      "Bu mod Steam Workshop klasöründe ({0}). Steam aboneliğin devam ediyorsa Steam istemcisi modu tekrar indirebilir; kalıcı kaldırmak için Steam'den abonelikten çıkman gerekir.",
+                    )}
+                    parts={[
+                      <code className="font-mono text-amber-300">294100</code>,
+                    ]}
+                  />
                 </p>
               </div>
             </div>
           ) : (
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Bu modun klasörü (<code className="font-mono text-zinc-300">Mods/...</code>) ve varsa SteamCMD önbelleği kalıcı olarak silinecek. Bu işlem geri alınamaz.
+              <RichText
+                text={t(
+                  "Bu modun klasörü ({0}) ve varsa SteamCMD önbelleği kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+                )}
+                parts={[
+                  <code className="font-mono text-zinc-300">Mods/...</code>,
+                ]}
+              />
             </p>
           )}
         </div>
@@ -197,7 +210,7 @@ export function DeleteModModal() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
-              <span>Workshop&apos;ta Aç</span>
+              <span>{t("Workshop'ta Aç")}</span>
             </button>
           )}
         </div>
@@ -210,7 +223,7 @@ export function DeleteModModal() {
             onClick={() => setPendingDeleteMod(null)}
             className="px-3.5 py-1.5 rounded-md text-xs font-medium text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 transition-colors"
           >
-            İptal
+            {t("İptal")}
           </button>
 
           <button
@@ -226,10 +239,10 @@ export function DeleteModModal() {
             )}
             <span>
               {isDeletingMod
-                ? "Siliniyor..."
+                ? t("Siliniyor...")
                 : isWorkshop
-                  ? "Yine de Klasörü Sil"
-                  : "Kalıcı Olarak Sil"}
+                  ? t("Yine de Klasörü Sil")
+                  : t("Kalıcı Olarak Sil")}
             </span>
           </button>
         </div>

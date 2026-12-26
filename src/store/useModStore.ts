@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { create } from "zustand";
 import * as tauriApi from "../services/tauriApi";
 import type { ModMetadata, ModSource } from "../types/mod";
@@ -9,10 +10,18 @@ import {
   normalizePkgId,
   pickPreferredMod,
 } from "../utils/modUtils";
+import {
+  buildModIndex,
+  remapUids,
+  resolveActiveIds,
+  toConfigIds,
+} from "../utils/activeList";
 
 const MAX_HISTORY = 50;
 
 let validationSeq = 0;
+let scanSeq = 0;
+let completedSaves = 0;
 let toastSeq = 0;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let focusSeq = 0;
@@ -35,6 +44,8 @@ export interface ModState {
   savedActiveUids: string[];
   knownExpansions: string[];
   gameVersion: string;
+  /** Config folder of the last scan, undefined before the first one. Unsaved edits are only carried over within the same one. */
+  scannedConfigDir: string | null | undefined;
 
   selectedUid: string | null;
   selectedUids: Set<string>;
@@ -80,8 +91,12 @@ export interface ModState {
   clearToCore: () => void;
   sortMods: (useCommunityRules: boolean) => Promise<void>;
   saveModsConfig: () => Promise<boolean>;
+  /** Returns how many of the given mods are installed. The others stay listed as missing. */
   applyActivePackageIds: (packageIds: string[], pushToHistory?: boolean) => number;
+  /** packageIds of the active mods, without `_steam` suffixes. */
   getActivePackageIds: () => string[];
+  /** IDs as written to ModsConfig.xml, with `_steam` suffixes where needed. */
+  getActiveConfigIds: () => string[];
   activateByPackageId: (packageId: string) => boolean;
   focusModByPackageId: (packageId: string) => void;
   focusModByUid: (uid: string) => void;
@@ -135,6 +150,7 @@ export const useModStore = create<ModState>((set, get) => ({
   savedActiveUids: [],
   knownExpansions: [],
   gameVersion: "",
+  scannedConfigDir: undefined,
 
   selectedUid: null,
   selectedUids: new Set<string>(),
@@ -163,14 +179,15 @@ export const useModStore = create<ModState>((set, get) => ({
 
   setPendingDeleteMod: (mod) =>
     set({
-      pendingDeleteMod: mod && mod.source !== "official" ? mod : null,
+      pendingDeleteMod:
+        mod && mod.source !== "official" && !mod.isMissing ? mod : null,
     }),
 
   deleteMod: async (uid, paths) => {
     const mod = get().modsByUid[uid];
-    if (!mod) return false;
+    if (!mod || mod.isMissing) return false;
     if (mod.source === "official") {
-      get().showToast("error", "Resmi oyun paketleri (Core / DLC) silinemez.", 3500);
+      get().showToast("error", t("Resmi oyun paketleri (Core / DLC) silinemez."), 3500);
       return false;
     }
 
@@ -187,6 +204,10 @@ export const useModStore = create<ModState>((set, get) => ({
         nextSelectedUids.delete(uid);
         return {
           activeUids: state.activeUids.filter((id) => id !== uid),
+          historyPast: state.historyPast.map((l) => l.filter((id) => id !== uid)),
+          historyFuture: state.historyFuture.map((l) =>
+            l.filter((id) => id !== uid),
+          ),
           selectedUid: state.selectedUid === uid ? null : state.selectedUid,
           selectedUids: nextSelectedUids,
           pendingDeleteMod: null,
@@ -199,14 +220,14 @@ export const useModStore = create<ModState>((set, get) => ({
       get().showToast(
         "success",
         wasActive
-          ? `"${modName}" silindi. Aktif listeden kaldırıldı (ModsConfig.xml için Ctrl+S).`
-          : `"${modName}" silindi.`,
+          ? t("\"{0}\" silindi. Aktif listeden kaldırıldı (ModsConfig.xml için Ctrl+S).", modName)
+          : t("\"{0}\" silindi.", modName),
         4000,
       );
       return true;
     } catch (err) {
       set({ isDeletingMod: false });
-      get().showToast("error", `Mod silinemedi: ${tauriApi.formatError(err)}`, 5500);
+      get().showToast("error", t("Mod silinemedi: {0}", tauriApi.formatError(err)), 5500);
       return false;
     }
   },
@@ -234,70 +255,95 @@ export const useModStore = create<ModState>((set, get) => ({
   },
 
   scanMods: async (paths) => {
+    const seq = ++scanSeq;
+    const savesAtStart = completedSaves;
     set({ isScanning: true });
     try {
       const result = await tauriApi.scanMods(paths);
-      const modsByUid: Record<string, ModMetadata> = {};
-      const modsByPackageId: Record<string, ModMetadata[]> = {};
+      if (seq !== scanSeq) return; // A newer scan is running and will set the state
 
-      for (const mod of result.mods) {
-        modsByUid[mod.uid] = mod;
-        const pkg = normalizePkgId(mod.packageId);
-        if (!modsByPackageId[pkg]) {
-          modsByPackageId[pkg] = [];
+      // Read the state only now: the list may have been edited while the scan was running
+      const prev = get();
+      const index = buildModIndex(result.mods);
+      const configDir = paths.configDir ?? null;
+      const isSameConfig = prev.scannedConfigDir === configDir;
+      const savedMeanwhile = isSameConfig && completedSaves !== savesAtStart;
+      const wasDirty = isSameConfig && selectIsDirty(prev);
+
+      const placeholders: Record<string, ModMetadata> = {};
+      const carryOver = (uids: string[]): string[] => {
+        const mapped = remapUids(uids, prev, index);
+        Object.assign(placeholders, mapped.missing);
+        return mapped.uids;
+      };
+
+      const fromDisk = resolveActiveIds(result.activeIds, index, prev);
+      Object.assign(placeholders, fromDisk.missing);
+
+      // If a save finished during the scan, the scan may have read the file from before it
+      const savedActiveUids = savedMeanwhile
+        ? carryOver(prev.savedActiveUids)
+        : fromDisk.uids;
+
+      let activeUids = savedActiveUids;
+      let historyPast: string[][] = [];
+      let historyFuture: string[][] = [];
+      if (isSameConfig) {
+        const current = carryOver(prev.activeUids);
+        historyPast = prev.historyPast.map(carryOver);
+        historyFuture = prev.historyFuture.map(carryOver);
+        if (wasDirty) {
+          activeUids = current;
+        } else if (!arraysEqual(current, activeUids)) {
+          // ModsConfig.xml was changed outside RimRust: load it, but let the user undo
+          historyPast = pushHistory(historyPast, current);
+          historyFuture = [];
         }
-        modsByPackageId[pkg].push(mod);
       }
 
-      const activeUids: string[] = [];
-      const seenActiveUids = new Set<string>();
-
-      for (const rawId of result.activeIds) {
-        const pkg = normalizePkgId(rawId);
-        const candidates = modsByPackageId[pkg];
-        if (!candidates || candidates.length === 0) continue;
-
-        const remaining = candidates.filter((c) => !seenActiveUids.has(c.uid));
-        const chosen = pickPreferredMod(remaining);
-        if (chosen) {
-          seenActiveUids.add(chosen.uid);
-          activeUids.push(chosen.uid);
-        }
-      }
-
-      const prevSelected = get().selectedUid;
+      const modsByUid = { ...index.modsByUid, ...placeholders };
       const nextSelected =
-        prevSelected && modsByUid[prevSelected]
-          ? prevSelected
+        prev.selectedUid && modsByUid[prev.selectedUid]
+          ? prev.selectedUid
           : activeUids[0] ?? result.mods[0]?.uid ?? null;
 
       set({
         mods: result.mods,
         modsByUid,
-        modsByPackageId,
+        modsByPackageId: index.modsByPackageId,
         activeUids,
-        savedActiveUids: [...activeUids],
+        savedActiveUids: [...savedActiveUids],
         knownExpansions: result.knownExpansions,
         gameVersion: result.gameVersion,
+        scannedConfigDir: configDir,
         selectedUid: nextSelected,
         selectedUids: nextSelected ? new Set([nextSelected]) : new Set(),
         lastSelectedUid: nextSelected,
-        historyPast: [],
-        historyFuture: [],
+        historyPast,
+        historyFuture,
         sortWarnings: [],
         isScanning: false,
       });
 
-      get().showToast(
-        "info",
-        `${result.mods.length} mod tarandı (${activeUids.length} aktif).`,
-        2600,
-      );
+      const missingCount = activeUids.filter(
+        (uid) => modsByUid[uid]?.isMissing,
+      ).length;
+      const notes = [
+        t("{0} mod tarandı ({1} aktif).", result.mods.length, activeUids.length - missingCount),
+      ];
+      if (missingCount > 0) {
+        notes.push(t("{0} aktif mod kurulu değil.", missingCount));
+      }
+      if (wasDirty) {
+        notes.push(t("Kaydedilmemiş değişikliklerin korundu."));
+      }
+      get().showToast("info", notes.join(" "), notes.length > 1 ? 4500 : 2600);
 
       await get().validateActiveMods();
     } catch (err) {
+      if (seq !== scanSeq) return;
       set({ isScanning: false });
-      get().showToast("error", `Tarama hatası: ${tauriApi.formatError(err)}`, 5500);
+      get().showToast("error", t("Tarama hatası: {0}", tauriApi.formatError(err)), 5500);
     }
   },
 
@@ -434,7 +480,7 @@ export const useModStore = create<ModState>((set, get) => ({
   restoreSaved: () => {
     const { savedActiveUids, activeUids, historyPast } = get();
     if (arraysEqual(activeUids, savedActiveUids)) {
-      get().showToast("info", "Zaten son kaydedilen mod listesi yüklü.", 2200);
+      get().showToast("info", t("Zaten son kaydedilen mod listesi yüklü."), 2200);
       return;
     }
     set({
@@ -443,7 +489,7 @@ export const useModStore = create<ModState>((set, get) => ({
       historyFuture: [],
       sortWarnings: [],
     });
-    get().showToast("info", "Son kaydedilen sıralama geri yüklendi.", 2500);
+    get().showToast("info", t("Son kaydedilen sıralama geri yüklendi."), 2500);
     void get().validateActiveMods();
   },
 
@@ -468,7 +514,7 @@ export const useModStore = create<ModState>((set, get) => ({
     }
 
     if (arraysEqual(activeUids, nextActive)) {
-      get().showToast("info", "Liste zaten yalnızca Core & resmi DLC'lerden oluşuyor.", 2400);
+      get().showToast("info", t("Liste zaten yalnızca Core & resmi DLC'lerden oluşuyor."), 2400);
       return;
     }
 
@@ -481,8 +527,8 @@ export const useModStore = create<ModState>((set, get) => ({
     get().showToast(
       "info",
       nextActive.length > 0
-        ? `Aktif liste temizlendi (${nextActive.length} resmi paket bırakıldı).`
-        : "Aktif mod listesi temizlendi.",
+        ? t("Aktif liste temizlendi ({0} resmi paket bırakıldı).", nextActive.length)
+        : t("Aktif mod listesi temizlendi."),
       2800,
     );
     void get().validateActiveMods();
@@ -491,7 +537,7 @@ export const useModStore = create<ModState>((set, get) => ({
   sortMods: async (useCommunityRules) => {
     const { activeUids, modsByUid, modsByPackageId, historyPast } = get();
     if (activeUids.length <= 1) {
-      get().showToast("info", "Sıralanacak yeterli aktif mod yok.", 2200);
+      get().showToast("info", t("Sıralanacak yeterli aktif mod yok."), 2200);
       return;
     }
 
@@ -559,35 +605,32 @@ export const useModStore = create<ModState>((set, get) => ({
       if (result.warnings.length > 0) {
         get().showToast(
           "info",
-          `Sıralama tamamlandı (${result.warnings.length} uyarı var).`,
+          t("Sıralama tamamlandı ({0} uyarı var).", result.warnings.length),
           4200,
         );
       } else if (changed) {
-        get().showToast("success", "Mod sırası otomatik olarak düzenlendi.", 3000);
+        get().showToast("success", t("Mod sırası otomatik olarak düzenlendi."), 3000);
       } else {
-        get().showToast("info", "Mod sırası zaten optimal durumda.", 2500);
+        get().showToast("info", t("Mod sırası zaten optimal durumda."), 2500);
       }
 
       await get().validateActiveMods();
     } catch (err) {
       set({ isSorting: false });
-      get().showToast("error", `Sıralama hatası: ${tauriApi.formatError(err)}`, 5500);
+      get().showToast("error", t("Sıralama hatası: {0}", tauriApi.formatError(err)), 5500);
     }
   },
 
   saveModsConfig: async () => {
-    const { activeUids, modsByUid } = get();
+    const { activeUids } = get();
+    const activeIds = get().getActiveConfigIds();
     set({ isSaving: true });
     try {
-      const activeIds = activeUids
-        .map((uid) => modsByUid[uid]?.packageId)
-        .filter((id): id is string => Boolean(id))
-        .map(normalizePkgId);
-
       // Warn gently if Core isn't present, but still allow saving
       const hasCore = activeIds.includes(CORE_PACKAGE_ID);
 
       await tauriApi.saveModsConfig(activeIds);
+      completedSaves++;
       set({
         savedActiveUids: [...activeUids],
         isSaving: false,
@@ -596,14 +639,14 @@ export const useModStore = create<ModState>((set, get) => ({
       get().showToast(
         "success",
         hasCore
-          ? `ModsConfig.xml kaydedildi (${activeIds.length} aktif mod).`
-          : `ModsConfig.xml kaydedildi (Uyarı: Core aktif değil).`,
+          ? t("ModsConfig.xml kaydedildi ({0} aktif mod).", activeIds.length)
+          : t("ModsConfig.xml kaydedildi (Uyarı: Core aktif değil)."),
         3400,
       );
       return true;
     } catch (err) {
       set({ isSaving: false });
-      get().showToast("error", `Kaydetme hatası: ${tauriApi.formatError(err)}`, 5500);
+      get().showToast("error", t("Kaydetme hatası: {0}", tauriApi.formatError(err)), 5500);
       return false;
     }
   },
@@ -616,26 +659,16 @@ export const useModStore = create<ModState>((set, get) => ({
       .map(normalizePkgId);
   },
 
+  getActiveConfigIds: () => toConfigIds(get().activeUids, get()),
+
   applyActivePackageIds: (packageIds, pushToHistory = true) => {
-    const { modsByPackageId, activeUids, historyPast } = get();
-    const nextActive: string[] = [];
-    const usedUids = new Set<string>();
-
-    for (const rawId of packageIds) {
-      const pkg = normalizePkgId(rawId);
-      const candidates = modsByPackageId[pkg];
-      if (!candidates || candidates.length === 0) continue;
-
-      const remaining = candidates.filter((c) => !usedUids.has(c.uid));
-      const chosen = pickPreferredMod(remaining);
-      if (chosen) {
-        usedUids.add(chosen.uid);
-        nextActive.push(chosen.uid);
-      }
-    }
+    const { modsByUid, activeUids, historyPast } = get();
+    const resolved = resolveActiveIds(packageIds, get(), get());
+    const nextActive = resolved.uids;
 
     const changed = !arraysEqual(activeUids, nextActive);
     set({
+      modsByUid: { ...modsByUid, ...resolved.missing },
       activeUids: nextActive,
       historyPast:
         pushToHistory && changed
@@ -646,7 +679,7 @@ export const useModStore = create<ModState>((set, get) => ({
     });
 
     void get().validateActiveMods();
-    return nextActive.length;
+    return nextActive.length - Object.keys(resolved.missing).length;
   },
 
   activateByPackageId: (packageId) => {
@@ -654,12 +687,12 @@ export const useModStore = create<ModState>((set, get) => ({
     const { modsByPackageId, activeUids } = get();
     const candidates = modsByPackageId[pkg];
     if (!candidates || candidates.length === 0) {
-      get().showToast("error", `Mod kurulu değil: ${packageId}`, 3500);
+      get().showToast("error", t("Mod kurulu değil: {0}", packageId), 3500);
       return false;
     }
     const activeSet = new Set(activeUids);
     if (candidates.some((c) => activeSet.has(c.uid))) {
-      get().showToast("info", `${candidates[0].name} zaten aktif.`, 2200);
+      get().showToast("info", t("{0} zaten aktif.", candidates[0].name), 2200);
       return false;
     }
     const chosen = pickPreferredMod(candidates);
@@ -667,7 +700,7 @@ export const useModStore = create<ModState>((set, get) => ({
 
     get().activateUids([chosen.uid]);
     get().focusModByUid(chosen.uid);
-    get().showToast("success", `${chosen.name} aktif edildi.`, 2600);
+    get().showToast("success", t("{0} aktif edildi.", chosen.name), 2600);
     return true;
   },
 
@@ -675,7 +708,14 @@ export const useModStore = create<ModState>((set, get) => ({
     const pkg = normalizePkgId(packageId);
     const { modsByPackageId, activeUids } = get();
     const candidates = modsByPackageId[pkg];
-    if (!candidates || candidates.length === 0) return;
+    if (!candidates || candidates.length === 0) {
+      const placeholder = activeUids.find((uid) => {
+        const mod = get().modsByUid[uid];
+        return mod?.isMissing && mod.packageId === pkg;
+      });
+      if (placeholder) get().focusModByUid(placeholder);
+      return;
+    }
 
     const activeSet = new Set(activeUids);
     const target =

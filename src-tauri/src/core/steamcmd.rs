@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Write;
@@ -113,7 +114,8 @@ pub fn mod_backups_dir(app: &AppHandle) -> Result<PathBuf, AppError> {
 fn validate_numeric_workshop_id(workshop_id: &str) -> Result<String, AppError> {
     let trimmed = workshop_id.trim();
     if trimmed.is_empty() || !trimmed.chars().all(|c| c.is_ascii_digit()) {
-        return Err(AppError::InvalidInput(format!(
+        return Err(AppError::InvalidInput(tr!(
+            "Geçersiz Workshop ID '{}': yalnızca rakam içermeli",
             "Invalid Workshop ID '{}': must contain only digits",
             workshop_id
         )));
@@ -131,7 +133,8 @@ pub fn backup_existing_mod_dir(
 ) -> Result<(), AppError> {
     let clean_id = validate_numeric_workshop_id(workshop_id)?;
     if !existing_mod_dir.is_dir() {
-        return Err(AppError::PathNotFound(format!(
+        return Err(AppError::PathNotFound(tr!(
+            "Yedeklenecek mod klasörü bulunamadı: {}",
             "Existing mod directory not found for backup: {}",
             clean_path_string(existing_mod_dir)
         )));
@@ -175,7 +178,8 @@ pub fn rollback_mod_from_backup(
     let clean_id = validate_numeric_workshop_id(workshop_id)?;
     let backup_dir = backups_root.join(&clean_id);
     if !backup_dir.is_dir() {
-        return Err(AppError::PathNotFound(format!(
+        return Err(AppError::PathNotFound(tr!(
+            "#{} numaralı Workshop öğesinin yedeği bulunamadı",
             "No backup snapshot found for Workshop item #{}",
             clean_id
         )));
@@ -446,7 +450,11 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
     emit_log(
         app,
         SteamCmdLogLevel::Info,
-        format!("Downloading SteamCMD from {}...", STEAMCMD_DOWNLOAD_URL),
+        tr!(
+            "SteamCMD indiriliyor: {}...",
+            "Downloading SteamCMD from {}...",
+            STEAMCMD_DOWNLOAD_URL
+        ),
     );
 
     let client = reqwest::Client::builder()
@@ -465,7 +473,8 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
     emit_log(
         app,
         SteamCmdLogLevel::Info,
-        format!(
+        tr!(
+            "{} bayt indirildi. {} klasörüne çıkartılıyor...",
             "Downloaded {} bytes. Extracting to {}...",
             archive_bytes.len(),
             clean_path_string(&dir)
@@ -480,7 +489,8 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
 
     let exe = steamcmd_executable_path(&dir);
     if !exe.is_file() {
-        return Err(AppError::Process(format!(
+        return Err(AppError::Process(tr!(
+            "Arşiv açıldı ama SteamCMD şu konumda bulunamadı: {}",
             "SteamCMD executable was not found after extraction at {}",
             clean_path_string(&exe)
         )));
@@ -489,7 +499,10 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
     emit_log(
         app,
         SteamCmdLogLevel::Info,
-        "Running initial SteamCMD self-update (+quit)...",
+        tr!(
+            "SteamCMD ilk kez kendini güncelliyor (+quit)...",
+            "Running initial SteamCMD self-update (+quit)...",
+        ),
     );
 
     let mut cmd = Command::new(&exe);
@@ -503,7 +516,11 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| AppError::Process(format!("Failed to start SteamCMD self-update: {}", e)))?;
+        .map_err(|e| AppError::Process(tr!(
+            "SteamCMD güncellemesi başlatılamadı: {}",
+            "Failed to start SteamCMD self-update: {}",
+            e
+        )))?;
 
     let (tx, mut rx) = mpsc::unbounded_channel::<(String, bool)>();
     if let Some(stdout) = child.stdout.take() {
@@ -540,7 +557,8 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
         emit_log(
             app,
             SteamCmdLogLevel::Warn,
-            format!(
+            tr!(
+                "SteamCMD ilk güncellemesi {} koduyla bitti (ilk çalıştırmada genelde normaldir).",
                 "SteamCMD initial self-update exited with status {} (often normal for first-run update).",
                 status
             ),
@@ -549,11 +567,17 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
 
     if !exe.is_file() {
         return Err(AppError::Process(
-            "SteamCMD executable missing after self-update".to_string(),
+            tr!(
+                "Güncellemeden sonra SteamCMD dosyası bulunamadı",
+                "SteamCMD executable missing after self-update",
+            ),
         ));
     }
 
-    emit_log(app, SteamCmdLogLevel::Info, "SteamCMD setup complete.");
+    emit_log(app, SteamCmdLogLevel::Info, tr!(
+        "SteamCMD kurulumu tamamlandı.",
+        "SteamCMD setup complete.",
+    ));
     check_status(app, None)
 }
 
@@ -561,12 +585,20 @@ pub async fn setup_steamcmd(app: &AppHandle) -> Result<SteamCmdStatus, AppError>
 fn extract_steamcmd_archive(bytes: &[u8], target_dir: &Path) -> Result<(), AppError> {
     let cursor = std::io::Cursor::new(bytes);
     let mut archive = zip::ZipArchive::new(cursor)
-        .map_err(|e| AppError::Process(format!("Failed to open steamcmd.zip: {}", e)))?;
+        .map_err(|e| AppError::Process(tr!(
+            "steamcmd.zip açılamadı: {}",
+            "Failed to open steamcmd.zip: {}",
+            e
+        )))?;
 
     for i in 0..archive.len() {
         let mut file = archive
             .by_index(i)
-            .map_err(|e| AppError::Process(format!("Failed to read zip entry {}: {}", i, e)))?;
+            .map_err(|e| AppError::Process(tr!(
+                "Zip içindeki {}. öğe okunamadı: {}",
+                "Failed to read zip entry {}: {}",
+                i, e
+            )))?;
         let Some(rel_path) = file.enclosed_name() else {
             continue;
         };
@@ -594,7 +626,11 @@ fn extract_steamcmd_archive(bytes: &[u8], target_dir: &Path) -> Result<(), AppEr
     let mut archive = tar::Archive::new(gz);
     archive
         .unpack(target_dir)
-        .map_err(|e| AppError::Process(format!("Failed to extract SteamCMD tar.gz: {}", e)))?;
+        .map_err(|e| AppError::Process(tr!(
+            "SteamCMD tar.gz arşivi açılamadı: {}",
+            "Failed to extract SteamCMD tar.gz: {}",
+            e
+        )))?;
 
     let sh_path = target_dir.join("steamcmd.sh");
     if sh_path.is_file() {
@@ -864,7 +900,8 @@ fn install_staged_mod_sync(
         }
 
         if !dir_has_entries(staged_mod) {
-            last_err = format!(
+            last_err = tr!(
+                "#{} için indirilen klasör yok veya boş",
                 "Staged directory for #{} is missing or empty",
                 workshop_id
             );
@@ -878,7 +915,8 @@ fn install_staged_mod_sync(
                         backed_up = true;
                         backup_notice = Some((
                             SteamCmdLogLevel::Info,
-                            format!(
+                            tr!(
+                                "Güncellemeden önce #{} modunun eski sürümü yedeklendi.",
                                 "Backed up previous version of #{} before updating.",
                                 workshop_id
                             ),
@@ -887,7 +925,11 @@ fn install_staged_mod_sync(
                     Err(err) => {
                         backup_notice = Some((
                             SteamCmdLogLevel::Warn,
-                            format!("Pre-update backup failed for #{}: {}", workshop_id, err),
+                            tr!(
+                                "#{} güncelleme öncesi yedeklenemedi: {}",
+                                "Pre-update backup failed for #{}: {}",
+                                workshop_id, err
+                            ),
                         ));
                     }
                 }
@@ -920,7 +962,7 @@ async fn install_staged_mod(
         &workshop_id,
         DownloadItemStatus::Installing,
         Some(100.0),
-        "Yedekleniyor ve kuruluyor...",
+        tr!("Yedekleniyor ve kuruluyor...", "Backing up and installing..."),
     );
 
     let id_clone = workshop_id.clone();
@@ -946,7 +988,7 @@ async fn install_staged_mod(
                 &workshop_id,
                 DownloadItemStatus::Done,
                 Some(100.0),
-                "Kuruldu",
+                tr!("Kuruldu", "Installed"),
             );
             Ok(())
         }
@@ -954,7 +996,7 @@ async fn install_staged_mod(
             emit_log(
                 &app,
                 SteamCmdLogLevel::Warn,
-                format!("Install failed for #{}: {}", workshop_id, msg),
+                tr!("#{} kurulamadı: {}", "Install failed for #{}: {}", workshop_id, msg),
             );
             Err(msg)
         }
@@ -985,8 +1027,10 @@ pub async fn download_workshop_items(
     let exe = resolve_steamcmd_executable(&app, custom_steamcmd_path.as_deref()).ok_or_else(
         || {
             AppError::PathNotFound(
-                "SteamCMD is not installed or configured. Run SteamCMD setup or set a custom SteamCMD path in Settings."
-                    .to_string(),
+                tr!(
+                    "SteamCMD kurulu değil veya ayarlanmamış. SteamCMD'yi kurun ya da Ayarlar'dan yolunu seçin.",
+                    "SteamCMD is not installed or configured. Run SteamCMD setup or set a custom SteamCMD path in Settings.",
+                ),
             )
         },
     )?;
@@ -1007,7 +1051,7 @@ pub async fn download_workshop_items(
     let backups_root = mod_backups_dir(&app).ok();
 
     for id in &clean_ids {
-        emit_progress(&app, id, DownloadItemStatus::Queued, None, "Sırada");
+        emit_progress(&app, id, DownloadItemStatus::Queued, None, tr!("Sırada", "Queued"));
     }
 
     let installed_ids: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(HashSet::new()));
@@ -1019,7 +1063,10 @@ pub async fn download_workshop_items(
             let done_guard = installed_ids.lock().unwrap_or_else(|e| e.into_inner());
             for id in &pending_ids {
                 if !done_guard.contains(id) {
-                    emit_progress(&app, id, DownloadItemStatus::Cancelled, None, "İptal edildi");
+                    emit_progress(&app, id, DownloadItemStatus::Cancelled, None, tr!(
+                        "İptal edildi",
+                        "Cancelled",
+                    ));
                 }
             }
             return Ok(());
@@ -1029,7 +1076,8 @@ pub async fn download_workshop_items(
             emit_log(
                 &app,
                 SteamCmdLogLevel::Warn,
-                format!(
+                tr!(
+                    "{}/2. deneme: {} başarısız öğe yeniden indiriliyor...",
                     "Retry attempt {}/2 for {} failed item(s)...",
                     attempt,
                     pending_ids.len()
@@ -1041,7 +1089,7 @@ pub async fn download_workshop_items(
                     id,
                     DownloadItemStatus::Queued,
                     None,
-                    format!("Yeniden deneniyor ({}/2)...", attempt),
+                    tr!("Yeniden deneniyor ({}/2)...", "Retrying ({}/2)...", attempt),
                 );
             }
         }
@@ -1062,7 +1110,8 @@ pub async fn download_workshop_items(
         emit_log(
             &app,
             SteamCmdLogLevel::Info,
-            format!(
+            tr!(
+                "SteamCMD ile {} öğe indiriliyor...",
                 "Starting SteamCMD batch download for {} item(s)...",
                 pending_ids.len()
             ),
@@ -1079,7 +1128,11 @@ pub async fn download_workshop_items(
 
         let mut child = cmd
             .spawn()
-            .map_err(|e| AppError::Process(format!("Failed to launch SteamCMD: {}", e)))?;
+            .map_err(|e| AppError::Process(tr!(
+                "SteamCMD başlatılamadı: {}",
+                "Failed to launch SteamCMD: {}",
+                e
+            )))?;
 
         let (tx, mut rx) = mpsc::unbounded_channel::<(String, bool)>();
         if let Some(stdout) = child.stdout.take() {
@@ -1107,7 +1160,10 @@ pub async fn download_workshop_items(
                     cancelled_mid_run = true;
                     let _ = child.kill().await;
                     let _ = child.wait().await;
-                    emit_log(&app, SteamCmdLogLevel::Warn, "SteamCMD download cancelled by user.");
+                    emit_log(&app, SteamCmdLogLevel::Warn, tr!(
+                        "SteamCMD indirmesi kullanıcı tarafından iptal edildi.",
+                        "SteamCMD download cancelled by user.",
+                    ));
                     break;
                 }
                 Some(join_res) = in_flight.join_next(), if !in_flight.is_empty() => {
@@ -1145,7 +1201,7 @@ pub async fn download_workshop_items(
                                         &workshop_id,
                                         DownloadItemStatus::Downloading,
                                         Some(0.0),
-                                        "İndiriliyor...",
+                                        tr!("İndiriliyor...", "Downloading..."),
                                     );
                                 }
                                 SteamCmdLineAction::Percent { percent } => {
@@ -1155,7 +1211,11 @@ pub async fn download_workshop_items(
                                             active_id,
                                             DownloadItemStatus::Downloading,
                                             Some(percent),
-                                            format!("İndiriliyor ({:.1}%)", percent),
+                                            tr!(
+                                                "İndiriliyor ({:.1}%)",
+                                                "Downloading ({:.1}%)",
+                                                percent
+                                            ),
                                         );
                                     }
                                 }
@@ -1227,7 +1287,10 @@ pub async fn download_workshop_items(
             let done_guard = installed_ids.lock().unwrap_or_else(|e| e.into_inner());
             for id in &pending_ids {
                 if !done_guard.contains(id) {
-                    emit_progress(&app, id, DownloadItemStatus::Cancelled, None, "İptal edildi");
+                    emit_progress(&app, id, DownloadItemStatus::Cancelled, None, tr!(
+                        "İptal edildi",
+                        "Cancelled",
+                    ));
                 }
             }
             return Ok(());
@@ -1278,7 +1341,10 @@ pub async fn download_workshop_items(
             emit_log(
                 &app,
                 SteamCmdLogLevel::Info,
-                "All SteamCMD Workshop downloads completed.",
+                tr!(
+                    "Tüm SteamCMD Workshop indirmeleri tamamlandı.",
+                    "All SteamCMD Workshop downloads completed.",
+                ),
             );
             break;
         }
@@ -1288,7 +1354,10 @@ pub async fn download_workshop_items(
                 let err_msg = last_errors
                     .get(id)
                     .cloned()
-                    .unwrap_or_else(|| "Download failed after 2 retries".to_string());
+                    .unwrap_or_else(|| tr!(
+                        "2 yeniden denemeden sonra indirilemedi",
+                        "Download failed after 2 retries",
+                    ));
                 emit_progress(&app, id, DownloadItemStatus::Error, None, err_msg);
             }
         }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { create } from "zustand";
 import * as tauriApi from "../services/tauriApi";
 import type {
@@ -134,7 +135,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Profiller yüklenemedi: ${tauriApi.formatError(err)}`,
+          t("Profiller yüklenemedi: {0}", tauriApi.formatError(err)),
           4500,
         );
       return [];
@@ -171,8 +172,8 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .showToast(
           "success",
           existingId
-            ? `"${saved.name}" profili güncellendi (${saved.activeIds.length} mod).`
-            : `"${saved.name}" profili kaydedildi (${saved.activeIds.length} mod).`,
+            ? t("\"{0}\" profili güncellendi ({1} mod).", saved.name, saved.activeIds.length)
+            : t("\"{0}\" profili kaydedildi ({1} mod).", saved.name, saved.activeIds.length),
           3000,
         );
       return saved;
@@ -182,7 +183,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Profil kaydedilemedi: ${tauriApi.formatError(err)}`,
+          t("Profil kaydedilemedi: {0}", tauriApi.formatError(err)),
           5000,
         );
       return null;
@@ -202,7 +203,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "info",
-          target ? `"${target.name}" profili silindi.` : "Profil silindi.",
+          target ? t("\"{0}\" profili silindi.", target.name) : t("Profil silindi."),
           2600,
         );
       return true;
@@ -211,7 +212,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Profil silinemedi: ${tauriApi.formatError(err)}`,
+          t("Profil silinemedi: {0}", tauriApi.formatError(err)),
           4500,
         );
       return false;
@@ -227,8 +228,8 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       .showToast(
         missingCount > 0 ? "info" : "success",
         missingCount > 0
-          ? `"${profile.name}" yüklendi (${appliedCount} aktif, ${missingCount} kurulu değil).`
-          : `"${profile.name}" profili yüklendi (${appliedCount} mod).`,
+          ? t("\"{0}\" yüklendi ({1} aktif, {2} kurulu değil).", profile.name, appliedCount, missingCount)
+          : t("\"{0}\" profili yüklendi ({1} mod).", profile.name, appliedCount),
         3400,
       );
   },
@@ -260,8 +261,8 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .showToast(
           result.missingMods.length > 0 ? "info" : "success",
           result.missingMods.length > 0
-            ? `${formatLabel} içe aktarıldı (${appliedCount} aktif, ${result.missingMods.length} eksik mod).`
-            : `${formatLabel} listesi içe aktarıldı (${appliedCount} aktif mod).`,
+            ? t("{0} içe aktarıldı ({1} aktif, {2} eksik mod).", formatLabel, appliedCount, result.missingMods.length)
+            : t("{0} listesi içe aktarıldı ({1} aktif mod).", formatLabel, appliedCount),
           4000,
         );
 
@@ -272,7 +273,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `İçe aktarma hatası: ${tauriApi.formatError(err)}`,
+          t("İçe aktarma hatası: {0}", tauriApi.formatError(err)),
           5000,
         );
       return null;
@@ -306,8 +307,8 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .showToast(
           result.missingMods.length > 0 ? "info" : "success",
           result.missingMods.length > 0
-            ? `Save (.rws) mod listesi yüklendi (${appliedCount} aktif, ${result.missingMods.length} eksik mod).`
-            : `Save (.rws) mod listesi yüklendi (${appliedCount} aktif mod).`,
+            ? t("Save (.rws) mod listesi yüklendi ({0} aktif, {1} eksik mod).", appliedCount, result.missingMods.length)
+            : t("Save (.rws) mod listesi yüklendi ({0} aktif mod).", appliedCount),
           4000,
         );
 
@@ -318,7 +319,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Save dosyası okunamadı: ${tauriApi.formatError(err)}`,
+          t("Save dosyası okunamadı: {0}", tauriApi.formatError(err)),
           5000,
         );
       return null;
@@ -338,7 +339,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "success",
-          `Mod listesi XML olarak dışa aktarıldı (${activeIds.length} mod).`,
+          t("Mod listesi XML olarak dışa aktarıldı ({0} mod).", activeIds.length),
           3200,
         );
       return true;
@@ -348,7 +349,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Dışa aktarma hatası: ${tauriApi.formatError(err)}`,
+          t("Dışa aktarma hatası: {0}", tauriApi.formatError(err)),
           5000,
         );
       return false;
@@ -364,8 +365,8 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .showToast(
           "success",
           format === "markdown"
-            ? `Mod listesi Markdown olarak panoya kopyalandı (${activeIds.length} mod).`
-            : `Mod listesi metin olarak panoya kopyalandı (${activeIds.length} mod).`,
+            ? t("Mod listesi Markdown olarak panoya kopyalandı ({0} mod).", activeIds.length)
+            : t("Mod listesi metin olarak panoya kopyalandı ({0} mod).", activeIds.length),
           2800,
         );
       return true;
@@ -374,7 +375,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Kopyalama hatası: ${tauriApi.formatError(err)}`,
+          t("Kopyalama hatası: {0}", tauriApi.formatError(err)),
           4500,
         );
       return false;
@@ -388,13 +389,13 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       await tauriApi.launchGame(args ?? null, viaSteam ?? null);
       useModStore
         .getState()
-        .showToast("success", "RimWorld başlatılıyor...", 3000);
+        .showToast("success", t("RimWorld başlatılıyor..."), 3000);
     } catch (err) {
       useModStore
         .getState()
         .showToast(
           "error",
-          `Oyun başlatılamadı: ${tauriApi.formatError(err)}`,
+          t("Oyun başlatılamadı: {0}", tauriApi.formatError(err)),
           5500,
         );
     } finally {
@@ -414,7 +415,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Log analiz edilemedi: ${tauriApi.formatError(err)}`,
+          t("Log analiz edilemedi: {0}", tauriApi.formatError(err)),
           5000,
         );
       return null;
@@ -433,7 +434,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Kayıt geçmişi yüklenemedi: ${tauriApi.formatError(err)}`,
+          t("Kayıt geçmişi yüklenemedi: {0}", tauriApi.formatError(err)),
           4500,
         );
       return [];
@@ -446,14 +447,14 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       set((state) => ({
         history: state.history.filter((h) => h.id !== id),
       }));
-      useModStore.getState().showToast("info", "Geçmiş kaydı silindi.", 2200);
+      useModStore.getState().showToast("info", t("Geçmiş kaydı silindi."), 2200);
       return true;
     } catch (err) {
       useModStore
         .getState()
         .showToast(
           "error",
-          `Geçmiş kaydı silinemedi: ${tauriApi.formatError(err)}`,
+          t("Geçmiş kaydı silinemedi: {0}", tauriApi.formatError(err)),
           4500,
         );
       return false;
@@ -472,7 +473,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Özel sıralama kuralları yüklenemedi: ${tauriApi.formatError(err)}`,
+          t("Özel sıralama kuralları yüklenemedi: {0}", tauriApi.formatError(err)),
           4500,
         );
       return [];
@@ -486,7 +487,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       set({ userRules: rules, isSavingUserRule: false });
       useModStore
         .getState()
-        .showToast("success", "Özel sıralama kuralı eklendi.", 2600);
+        .showToast("success", t("Özel sıralama kuralı eklendi."), 2600);
       return true;
     } catch (err) {
       set({ isSavingUserRule: false });
@@ -494,7 +495,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Kural eklenemedi: ${tauriApi.formatError(err)}`,
+          t("Kural eklenemedi: {0}", tauriApi.formatError(err)),
           5000,
         );
       return false;
@@ -507,14 +508,14 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
       set({ userRules: rules });
       useModStore
         .getState()
-        .showToast("info", "Özel sıralama kuralı silindi.", 2200);
+        .showToast("info", t("Özel sıralama kuralı silindi."), 2200);
       return true;
     } catch (err) {
       useModStore
         .getState()
         .showToast(
           "error",
-          `Kural silinemedi: ${tauriApi.formatError(err)}`,
+          t("Kural silinemedi: {0}", tauriApi.formatError(err)),
           4500,
         );
       return false;

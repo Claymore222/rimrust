@@ -1,3 +1,4 @@
+import { useLanguageStore, useT } from "../../i18n";
 import {
   AlertCircle,
   AlertTriangle,
@@ -30,6 +31,8 @@ import {
 } from "../../utils/modUtils";
 
 export function ModDetailsPanel() {
+  const t = useT();
+  const language = useLanguageStore((s) => s.language);
   const selectedUid = useModStore((s) => s.selectedUid);
   const modsByUid = useModStore((s) => s.modsByUid);
   const modsByPackageId = useModStore((s) => s.modsByPackageId);
@@ -59,11 +62,12 @@ export function ModDetailsPanel() {
     const set = new Set<string>();
     for (const uid of activeUids) {
       const m = modsByUid[uid];
-      if (m) set.add(normalizePkgId(m.packageId));
+      if (m && !m.isMissing) set.add(normalizePkgId(m.packageId));
     }
     return set;
   }, [activeUids, modsByUid]);
 
+  const isInstalled = !mod?.isMissing;
   const isActive = mod ? activeUids.includes(mod.uid) : false;
 
   const modIssues = useMemo(() => {
@@ -76,10 +80,9 @@ export function ModDetailsPanel() {
     return (
       <aside className="w-[310px] xl:w-[332px] shrink-0 bg-[#131318] border-r border-zinc-800/70 flex flex-col items-center justify-center p-6 text-center">
         <Package className="w-8 h-8 text-zinc-700 mb-2.5" />
-        <p className="text-xs font-medium text-zinc-400">Mod seçilmedi</p>
+        <p className="text-xs font-medium text-zinc-400">{t("Mod seçilmedi")}</p>
         <p className="text-[11px] text-zinc-500 mt-1 leading-relaxed">
-          Detaylarını, bağımlılıklarını ve önizlemesini görmek için listeden bir
-          mod seçin.
+          {t("Detaylarını, bağımlılıklarını ve önizlemesini görmek için listeden bir mod seçin.")}
         </p>
       </aside>
     );
@@ -96,7 +99,7 @@ export function ModDetailsPanel() {
       setCopiedId(true);
       setTimeout(() => setCopiedId(false), 1600);
     } catch {
-      showToast("error", "Panoya kopyalanamadı.");
+      showToast("error", t("Panoya kopyalanamadı."));
     }
   };
 
@@ -104,7 +107,7 @@ export function ModDetailsPanel() {
     try {
       await tauriApi.openFolder(mod.path);
     } catch (err) {
-      showToast("error", `Klasör açılamadı: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Klasör açılamadı: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -112,7 +115,7 @@ export function ModDetailsPanel() {
     try {
       await tauriApi.openExternalUrl(url);
     } catch (err) {
-      showToast("error", `Bağlantı açılamadı: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Bağlantı açılamadı: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -123,14 +126,14 @@ export function ModDetailsPanel() {
         {previewUrl && !imgFailed ? (
           <img
             src={previewUrl}
-            alt={`${mod.name} önizleme`}
+            alt={t("{0} önizleme", mod.name)}
             onError={() => setImgFailed(true)}
             className="w-full h-full object-cover"
           />
         ) : (
           <div className="flex flex-col items-center justify-center text-zinc-600 gap-1.5">
             <ImageOff className="w-6 h-6" />
-            <span className="text-[11px]">Önizleme görseli yok</span>
+            <span className="text-[11px]">{t("Önizleme görseli yok")}</span>
           </div>
         )}
 
@@ -142,16 +145,18 @@ export function ModDetailsPanel() {
                 : "bg-zinc-950/80 text-zinc-400"
             }`}
           >
-            {isActive ? "Aktif" : "Pasif"}
+            {isActive ? t("Aktif") : t("Pasif")}
           </span>
           <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-950/75 text-zinc-300 backdrop-blur-sm">
-            {getSourceLabel(mod.source, mod.packageId)}
+            {isInstalled
+              ? getSourceLabel(mod.source, mod.packageId)
+              : t("Eksik")}
           </span>
         </div>
 
         {colorHex && (
           <span
-            title="Renk etiketi"
+            title={t("Renk etiketi")}
             style={{ backgroundColor: colorHex }}
             className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full ring-2 ring-zinc-950/80"
           />
@@ -166,8 +171,8 @@ export function ModDetailsPanel() {
             {mod.name}
           </h2>
           <p className="text-[11px] text-zinc-500 mt-0.5 select-text">
-            Geliştirici:{" "}
-            <span className="text-zinc-300">{mod.author || "Bilinmiyor"}</span>
+            {t("Geliştirici:")}{" "}
+            <span className="text-zinc-300">{mod.author || t("Bilinmiyor")}</span>
           </p>
 
           <div className="mt-2.5 flex items-center gap-1.5">
@@ -181,18 +186,20 @@ export function ModDetailsPanel() {
               }`}
             >
               <Power className="w-3.5 h-3.5" />
-              <span>{isActive ? "Pasif Yap" : "Aktif Et"}</span>
+              <span>{isActive ? t("Pasif Yap") : t("Aktif Et")}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleOpenFolder()}
-              title={mod.path}
-              className="p-1.5 rounded-md bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors"
-              aria-label="Mod klasörünü aç"
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-            </button>
+            {isInstalled && (
+              <button
+                type="button"
+                onClick={() => void handleOpenFolder()}
+                title={mod.path}
+                className="p-1.5 rounded-md bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors"
+                aria-label={t("Mod klasörünü aç")}
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+              </button>
+            )}
 
             {mod.publishedFileId && (
               <button
@@ -202,32 +209,32 @@ export function ModDetailsPanel() {
                 }
                 title={`Steam Workshop #${mod.publishedFileId}`}
                 className="p-1.5 rounded-md bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors"
-                aria-label="Steam Workshop sayfasını aç"
+                aria-label={t("Steam Workshop sayfasını aç")}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             )}
 
-            {mod.source !== "official" && (
+            {language === "tr" && mod.source !== "official" && (
               <button
                 type="button"
                 onClick={() =>
                   openWorkshopTab(getTurkishTranslationSearchUrl(mod.name))
                 }
-                title="Steam Workshop'ta bu mod için Türkçe çeviri ara"
-                aria-label="Workshop'ta TR Çeviri Ara"
+                title={t("Steam Workshop'ta bu mod için Türkçe çeviri ara")}
+                aria-label={t("Workshop'ta TR Çeviri Ara")}
                 className="p-1.5 rounded-md bg-zinc-800/70 hover:bg-zinc-800 text-zinc-400 hover:text-sky-300 transition-colors"
               >
                 <Languages className="w-3.5 h-3.5" />
               </button>
             )}
 
-            {mod.source !== "official" && (
+            {isInstalled && mod.source !== "official" && (
               <button
                 type="button"
                 onClick={() => setPendingDeleteMod(mod)}
-                title="Modu Sil..."
-                aria-label="Modu Sil"
+                title={t("Modu Sil...")}
+                aria-label={t("Modu Sil")}
                 className="p-1.5 rounded-md bg-zinc-800/70 hover:bg-rose-500/15 text-zinc-400 hover:text-rose-300 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -243,7 +250,7 @@ export function ModDetailsPanel() {
             <button
               type="button"
               onClick={() => void handleCopyPkgId()}
-              title="Kopyalamak için tıklayın"
+              title={t("Kopyalamak için tıklayın")}
               className="flex items-center gap-1 min-w-0 font-mono text-zinc-300 hover:text-amber-300 transition-colors"
             >
               <span className="truncate">{mod.packageId}</span>
@@ -273,7 +280,7 @@ export function ModDetailsPanel() {
 
           {/* Supported Versions */}
           <div className="flex items-start justify-between gap-2 pt-0.5">
-            <span className="text-zinc-500 shrink-0 pt-0.5">Sürümler</span>
+            <span className="text-zinc-500 shrink-0 pt-0.5">{t("Sürümler")}</span>
             <div className="flex flex-wrap justify-end gap-1">
               {mod.supportedVersions.length > 0 ? (
                 mod.supportedVersions.map((ver) => {
@@ -293,7 +300,7 @@ export function ModDetailsPanel() {
                   );
                 })
               ) : (
-                <span className="text-zinc-500 italic">Belirtilmemiş</span>
+                <span className="text-zinc-500 italic">{t("Belirtilmemiş")}</span>
               )}
             </div>
           </div>
@@ -301,7 +308,7 @@ export function ModDetailsPanel() {
           {!compatible && targetVer && (
             <div className="pt-1 flex items-center gap-1.5 text-[10px] text-amber-300/90">
               <AlertTriangle className="w-3 h-3 shrink-0" />
-              <span>RimWorld v{targetVer} sürümü listelenmiyor.</span>
+              <span>{t("RimWorld v{0} sürümü listelenmiyor.", targetVer)}</span>
             </div>
           )}
         </div>
@@ -310,7 +317,7 @@ export function ModDetailsPanel() {
         {(modIssues.length > 0 || mod.warnings.length > 0) && (
           <div className="space-y-1.5">
             <h3 className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-              Uyarılar &amp; Sorunlar
+              {t("Uyarılar & Sorunlar")}
             </h3>
             <div className="space-y-1">
               {modIssues.map((issue, idx) => (
@@ -353,7 +360,7 @@ export function ModDetailsPanel() {
           <div className="space-y-1.5">
             <h3 className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 flex items-center gap-1">
               <Link2 className="w-3 h-3" />
-              <span>Bağımlılıklar ({mod.dependencies.length})</span>
+              <span>{t("Bağımlılıklar ({0})", mod.dependencies.length)}</span>
             </h3>
             <div className="space-y-1">
               {mod.dependencies.map((dep) => {
@@ -404,7 +411,7 @@ export function ModDetailsPanel() {
                           className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-[10px] transition-colors"
                         >
                           <PlusCircle className="w-2.5 h-2.5" />
-                          <span>Aktif Et</span>
+                          <span>{t("Aktif Et")}</span>
                         </button>
                       )}
                       {!depInstalled && externalLink && (
@@ -412,10 +419,10 @@ export function ModDetailsPanel() {
                           type="button"
                           onClick={() => void handleOpenUrl(externalLink)}
                           className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] transition-colors"
-                          title="İndirme sayfasını aç"
+                          title={t("İndirme sayfasını aç")}
                         >
                           <ExternalLink className="w-2.5 h-2.5" />
-                          <span>Aç</span>
+                          <span>{t("Aç")}</span>
                         </button>
                       )}
                     </div>
@@ -431,7 +438,7 @@ export function ModDetailsPanel() {
           <div className="space-y-1.5">
             <h3 className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 flex items-center gap-1">
               <ShieldAlert className="w-3 h-3 text-rose-400/80" />
-              <span>Uyumsuz Modlar ({mod.incompatibleWith.length})</span>
+              <span>{t("Uyumsuz Modlar ({0})", mod.incompatibleWith.length)}</span>
             </h3>
             <div className="flex flex-wrap gap-1">
               {mod.incompatibleWith.map((incompId) => {
@@ -462,12 +469,14 @@ export function ModDetailsPanel() {
         {/* Description */}
         <div className="space-y-1.5">
           <h3 className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-            Açıklama
+            {t("Açıklama")}
           </h3>
           <div className="rounded-md bg-[#0e0e12]/60 p-2.5 text-xs text-zinc-300/90 leading-relaxed whitespace-pre-wrap break-words select-text">
             {mod.description?.trim()
               ? mod.description.trim()
-              : "Bu mod için açıklama bulunmuyor."}
+              : isInstalled
+                ? t("Bu mod için açıklama bulunmuyor.")
+                : t("Bu mod aktif listende ama kurulu değil. Kurunca aynı sırada yerini alır. Artık istemiyorsan Pasif Yap ile listeden çıkarabilirsin.")}
           </div>
         </div>
       </div>

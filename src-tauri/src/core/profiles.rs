@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Write;
@@ -7,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use quick_xml::events::{BytesDecl, BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::{Reader, Writer};
 
-use crate::core::mods_config::normalize_active_ids;
+use crate::core::mods_config::{is_installed_id, normalize_active_ids};
 use crate::error::AppError;
 use crate::models::{
     ImportModListResult, ImportSourceFormat, MissingModEntry, ModMetadata, ModProfile,
@@ -69,7 +70,7 @@ pub fn save_profile(
     let trimmed_name = name.trim().to_string();
     if trimmed_name.is_empty() {
         return Err(AppError::InvalidInput(
-            "Profile name cannot be empty".to_string(),
+            tr!("Profil adı boş olamaz", "Profile name cannot be empty"),
         ));
     }
 
@@ -275,7 +276,8 @@ pub fn import_mod_list_from_xml(
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(err) => {
-                return Err(AppError::Xml(format!(
+                return Err(AppError::Xml(tr!(
+                    "İçe aktarılan XML mod listesi okunamadı: {}",
                     "Failed to parse imported XML mod list: {}",
                     err
                 )));
@@ -330,8 +332,10 @@ pub fn import_mod_list_from_xml(
     let active_ids = normalize_active_ids(&raw_ids);
     if active_ids.is_empty() {
         return Err(AppError::Xml(
-            "No active mods (<activeMods> or <ids>) were found in the imported XML file."
-                .to_string(),
+            tr!(
+                "İçe aktarılan XML dosyasında aktif mod (<activeMods> veya <ids>) bulunamadı.",
+                "No active mods (<activeMods> or <ids>) were found in the imported XML file.",
+            ),
         ));
     }
 
@@ -342,7 +346,7 @@ pub fn import_mod_list_from_xml(
 
     let missing_mods: Vec<MissingModEntry> = active_ids
         .iter()
-        .filter(|id| !installed_pkgs.contains(id.as_str()))
+        .filter(|id| !is_installed_id(id, &installed_pkgs))
         .map(|id| {
             let hint = meta_hints.get(id);
             MissingModEntry {
@@ -369,7 +373,8 @@ pub fn import_mod_list_from_rws_save(
     scanned_mods: &[ModMetadata],
 ) -> Result<ImportModListResult, AppError> {
     if !file_path.is_file() {
-        return Err(AppError::PathNotFound(format!(
+        return Err(AppError::PathNotFound(tr!(
+            "Kayıt dosyası bulunamadı: {}",
             "Save file not found: {}",
             file_path.display()
         )));
@@ -450,7 +455,8 @@ pub fn import_mod_list_from_rws_save(
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(err) => {
-                return Err(AppError::Xml(format!(
+                return Err(AppError::Xml(tr!(
+                    ".rws kaydının bilgileri okunamadı: {}",
                     "Failed to parse .rws save metadata: {}",
                     err
                 )));
@@ -472,7 +478,10 @@ pub fn import_mod_list_from_rws_save(
     let active_ids = normalize_active_ids(&raw_mod_ids);
     if active_ids.is_empty() {
         return Err(AppError::Xml(
-            "No <meta><modIds> entries were found in the .rws save file.".to_string(),
+            tr!(
+                ".rws kaydında <meta><modIds> bilgisi bulunamadı.",
+                "No <meta><modIds> entries were found in the .rws save file.",
+            ),
         ));
     }
 
@@ -483,7 +492,7 @@ pub fn import_mod_list_from_rws_save(
 
     let missing_mods: Vec<MissingModEntry> = active_ids
         .iter()
-        .filter(|id| !installed_pkgs.contains(id.as_str()))
+        .filter(|id| !is_installed_id(id, &installed_pkgs))
         .map(|id| MissingModEntry {
             package_id: id.clone(),
             workshop_id: None,

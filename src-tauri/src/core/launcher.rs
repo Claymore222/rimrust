@@ -1,3 +1,4 @@
+use crate::tr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -56,18 +57,26 @@ pub fn launch_rimworld(
 
         app.opener()
             .open_url(&steam_url, None::<&str>)
-            .map_err(|e| AppError::Process(format!("Failed to launch RimWorld via Steam: {}", e)))?;
+            .map_err(|e| AppError::Process(tr!(
+                "RimWorld Steam üzerinden başlatılamadı: {}",
+                "Failed to launch RimWorld via Steam: {}",
+                e
+            )))?;
         return Ok(());
     }
 
     let dir = game_dir.ok_or_else(|| {
         AppError::PathNotFound(
-            "RimWorld game directory is not configured. Please set it in Settings.".to_string(),
+            tr!(
+                "RimWorld oyun klasörü ayarlanmamış. Ayarlar'dan seçin.",
+                "RimWorld game directory is not configured. Please set it in Settings.",
+            ),
         )
     })?;
 
     if !dir.is_dir() {
-        return Err(AppError::PathNotFound(format!(
+        return Err(AppError::PathNotFound(tr!(
+            "RimWorld oyun klasörü bulunamadı: {}",
             "RimWorld game directory does not exist: {}",
             clean_path_string(dir)
         )));
@@ -86,13 +95,18 @@ pub fn launch_rimworld(
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .spawn()
-                .map_err(|e| AppError::Process(format!("Failed to launch RimWorldMac.app: {}", e)))?;
+                .map_err(|e| AppError::Process(tr!(
+                    "RimWorldMac.app başlatılamadı: {}",
+                    "Failed to launch RimWorldMac.app: {}",
+                    e
+                )))?;
             return Ok(());
         }
     }
 
     let exe = locate_rimworld_executable(dir).ok_or_else(|| {
-        AppError::PathNotFound(format!(
+        AppError::PathNotFound(tr!(
+            "'{}' içinde RimWorld çalıştırılabilir dosyası bulunamadı",
             "RimWorld executable not found in '{}'",
             clean_path_string(dir)
         ))
@@ -106,7 +120,8 @@ pub fn launch_rimworld(
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| {
-            AppError::Process(format!(
+            AppError::Process(tr!(
+                "RimWorld başlatılamadı ('{}'): {}",
                 "Failed to launch RimWorld executable '{}': {}",
                 clean_path_string(&exe),
                 e

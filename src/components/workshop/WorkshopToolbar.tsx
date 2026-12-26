@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +22,7 @@ import { useDownloadStore } from "../../store/useDownloadStore";
 import { useModStore } from "../../store/useModStore";
 
 export function WorkshopToolbar() {
+  const t = useT();
   const workshopMode = useDownloadStore((s) => s.workshopMode);
   const setWorkshopMode = useDownloadStore((s) => s.setWorkshopMode);
   const openInCatalogById = useDownloadStore((s) => s.openInCatalogById);
@@ -88,7 +90,7 @@ export function WorkshopToolbar() {
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <div
             role="tablist"
-            aria-label="Workshop görünüm modu"
+            aria-label={t("Workshop görünüm modu")}
             className="flex items-center gap-0.5 bg-[#0e0e12] p-0.5 rounded-md border border-zinc-800/80"
           >
             <button
@@ -107,7 +109,7 @@ export function WorkshopToolbar() {
                   workshopMode === "catalog" ? "text-amber-400" : "text-zinc-500"
                 }`}
               />
-              <span>Katalog (Limitsiz)</span>
+              <span>{t("Katalog (Limitsiz)")}</span>
             </button>
 
             <button
@@ -126,7 +128,7 @@ export function WorkshopToolbar() {
                   workshopMode === "browser" ? "text-sky-400" : "text-zinc-500"
                 }`}
               />
-              <span>Web Tarayıcı</span>
+              <span>{t("Web Tarayıcı")}</span>
             </button>
           </div>
 
@@ -137,8 +139,8 @@ export function WorkshopToolbar() {
                 <button
                   type="button"
                   onClick={() => handleNav("back")}
-                  title="Geri"
-                  aria-label="Workshop tarayıcısında geri git"
+                  title={t("Geri")}
+                  aria-label={t("Workshop tarayıcısında geri git")}
                   className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
@@ -146,8 +148,8 @@ export function WorkshopToolbar() {
                 <button
                   type="button"
                   onClick={() => handleNav("forward")}
-                  title="İleri"
-                  aria-label="Workshop tarayıcısında ileri git"
+                  title={t("İleri")}
+                  aria-label={t("Workshop tarayıcısında ileri git")}
                   className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -155,8 +157,8 @@ export function WorkshopToolbar() {
                 <button
                   type="button"
                   onClick={() => handleNav("reload")}
-                  title="Sayfayı Yenile"
-                  aria-label="Workshop sayfasını yenile"
+                  title={t("Sayfayı Yenile")}
+                  aria-label={t("Workshop sayfasını yenile")}
                   className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
@@ -164,8 +166,8 @@ export function WorkshopToolbar() {
                 <button
                   type="button"
                   onClick={() => handleNav("home")}
-                  title="RimWorld Workshop Ana Sayfa"
-                  aria-label="RimWorld Workshop ana sayfasına dön"
+                  title={t("RimWorld Workshop Ana Sayfa")}
+                  aria-label={t("RimWorld Workshop ana sayfasına dön")}
                   className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
                 >
                   <Home className="w-3.5 h-3.5" />
@@ -178,18 +180,18 @@ export function WorkshopToolbar() {
 
           {steamCmdInstalled ? (
             <span
-              title={steamCmdStatus?.executablePath ?? "SteamCMD kurulu"}
+              title={steamCmdStatus?.executablePath ?? t("SteamCMD kurulu")}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-500/12 text-emerald-300"
             >
               <CheckCircle2 className="w-3 h-3" />
-              <span>SteamCMD Hazır</span>
+              <span>{t("SteamCMD Hazır")}</span>
             </span>
           ) : (
             <button
               type="button"
               onClick={() => void setupSteamCmd()}
               disabled={isSettingUpSteamCmd}
-              title="SteamCMD'yi indir ve otomatik kur"
+              title={t("SteamCMD'yi indir ve otomatik kur")}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-60 transition-colors"
             >
               {isSettingUpSteamCmd ? (
@@ -198,7 +200,7 @@ export function WorkshopToolbar() {
                 <Wrench className="w-3.5 h-3.5" />
               )}
               <span>
-                {isSettingUpSteamCmd ? "Kuruluyor..." : "SteamCMD Kur"}
+                {isSettingUpSteamCmd ? t("Kuruluyor...") : t("SteamCMD Kur")}
               </span>
             </button>
           )}
@@ -213,7 +215,7 @@ export function WorkshopToolbar() {
             type="text"
             value={manualInput}
             onChange={(e) => setManualInput(e.target.value)}
-            placeholder="Workshop URL, Mod ID veya Koleksiyon ID yapıştırıp Enter'a basın..."
+            placeholder={t("Workshop URL, Mod ID veya Koleksiyon ID yapıştırıp Enter'a basın...")}
             className="flex-1 h-7 px-2.5 rounded-md bg-[#0e0e12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none min-w-0"
           />
           <button
@@ -226,7 +228,7 @@ export function WorkshopToolbar() {
             ) : (
               <Plus className="w-3.5 h-3.5 text-zinc-400" />
             )}
-            <span>Ekle</span>
+            <span>{t("Ekle")}</span>
           </button>
         </form>
       </div>
@@ -237,15 +239,15 @@ export function WorkshopToolbar() {
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
             <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
             <span className="px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wide bg-sky-500/15 text-sky-300 shrink-0">
-              {detectedItem.kind === "collection" ? "Koleksiyon" : "Mod"}
+              {detectedItem.kind === "collection" ? t("Koleksiyon") : "Mod"}
             </span>
             <span
               className="font-medium text-zinc-100 truncate"
               title={
-                detectedItem.title ?? `Workshop Öğesi #${detectedItem.workshopId}`
+                detectedItem.title ?? t("Workshop Öğesi #{0}", detectedItem.workshopId)
               }
             >
-              {detectedItem.title ?? `Workshop Öğesi #${detectedItem.workshopId}`}
+              {detectedItem.title ?? t("Workshop Öğesi #{0}", detectedItem.workshopId)}
             </span>
             <span className="font-mono text-[11px] text-zinc-500 shrink-0">
               #{detectedItem.workshopId}
@@ -253,7 +255,7 @@ export function WorkshopToolbar() {
             {isDetectedInstalled && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-300 shrink-0">
                 <CheckCircle2 className="w-2.5 h-2.5" />
-                <span>Kurulu</span>
+                <span>{t("Kurulu")}</span>
               </span>
             )}
           </div>
@@ -263,11 +265,11 @@ export function WorkshopToolbar() {
               <button
                 type="button"
                 onClick={() => openInCatalogById(detectedItem.workshopId)}
-                title="Steam 429 alsa bile zengin API önizlemesini katalogda aç"
+                title={t("Steam 429 alsa bile zengin API önizlemesini katalogda aç")}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
               >
                 <Database className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Detay / Katalogda Gör</span>
+                <span>{t("Detay / Katalogda Gör")}</span>
               </button>
             )}
 
@@ -279,7 +281,7 @@ export function WorkshopToolbar() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-55 transition-colors"
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>Tüm Koleksiyonu Ekle</span>
+                <span>{t("Tüm Koleksiyonu Ekle")}</span>
               </button>
             ) : (
               <>
@@ -290,7 +292,7 @@ export function WorkshopToolbar() {
                 >
                   <PackagePlus className="w-3.5 h-3.5" />
                   <span>
-                    {isDetectedInstalled ? "Yeniden İndir" : "Kuyruğa Ekle"}
+                    {isDetectedInstalled ? t("Yeniden İndir") : t("Kuyruğa Ekle")}
                   </span>
                 </button>
 
@@ -302,7 +304,7 @@ export function WorkshopToolbar() {
                   >
                     <Link2 className="w-3.5 h-3.5" />
                     <span>
-                      + {detectedItem.requiredIds.length} Bağımlılıkla Ekle
+                      {t("+ {0} Bağımlılıkla Ekle", detectedItem.requiredIds.length)}
                     </span>
                   </button>
                 )}

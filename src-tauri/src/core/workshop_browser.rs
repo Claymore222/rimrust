@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -313,7 +314,11 @@ pub async fn fetch_published_file_details(
 /// (max 500 entries) so repeated previews and WebView back/forward navigation incur zero Steam calls.
 pub async fn get_workshop_item_details(input: &str) -> Result<WorkshopRichDetails, AppError> {
     let id = extract_workshop_id(input).ok_or_else(|| {
-        AppError::InvalidInput(format!("Invalid Steam Workshop ID or URL: '{}'", input))
+        AppError::InvalidInput(tr!(
+            "Geçersiz Steam Workshop ID veya URL: '{}'",
+            "Invalid Steam Workshop ID or URL: '{}'",
+            input
+        ))
     })?;
 
     {
@@ -400,7 +405,11 @@ pub async fn get_workshop_item_details(input: &str) -> Result<WorkshopRichDetail
 /// and fetches the collection title via cached `get_workshop_item_details`.
 pub async fn resolve_collection(collection_id: &str) -> Result<CollectionResolveResult, AppError> {
     let id = extract_workshop_id(collection_id).ok_or_else(|| {
-        AppError::InvalidInput(format!("Invalid Steam Workshop collection ID or URL: '{}'", collection_id))
+        AppError::InvalidInput(tr!(
+            "Geçersiz Steam Workshop koleksiyon ID veya URL: '{}'",
+            "Invalid Steam Workshop collection ID or URL: '{}'",
+            collection_id
+        ))
     })?;
 
     let client = shared_http_client();
@@ -465,12 +474,19 @@ pub async fn resolve_workshop_item(input: &str) -> Result<WorkshopItemDetectedEv
 
 fn parse_http_url(raw: &str) -> Result<Url, AppError> {
     let parsed_url = Url::parse(raw).map_err(|e| {
-        AppError::InvalidInput(format!("Invalid Workshop URL '{}': {}", raw, e))
+        AppError::InvalidInput(tr!(
+            "Geçersiz Workshop URL '{}': {}",
+            "Invalid Workshop URL '{}': {}",
+            raw, e
+        ))
     })?;
 
     if !matches!(parsed_url.scheme(), "https" | "http") {
         return Err(AppError::InvalidInput(
-            "Only http:// and https:// URLs are allowed in the Workshop browser".to_string(),
+            tr!(
+                "Workshop tarayıcısında yalnızca http:// ve https:// adresleri açılabilir",
+                "Only http:// and https:// URLs are allowed in the Workshop browser",
+            ),
         ));
     }
 

@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::Write;
@@ -88,7 +89,8 @@ fn parse_mods_config_xml(xml: &str) -> Result<ModsConfigData, AppError> {
             Ok(Event::Eof) => break,
             Ok(_) => {}
             Err(err) => {
-                return Err(AppError::Xml(format!(
+                return Err(AppError::Xml(tr!(
+                    "ModsConfig.xml okunamadı: {}",
                     "Failed to parse ModsConfig.xml: {}",
                     err
                 )));
@@ -101,6 +103,17 @@ fn parse_mods_config_xml(xml: &str) -> Result<ModsConfigData, AppError> {
         active_mods,
         known_expansions,
     })
+}
+
+/// Suffix RimWorld appends to a Workshop mod's ID when a local copy of the same mod exists.
+pub const STEAM_ID_SUFFIX: &str = "_steam";
+
+/// Whether a lowercase `ModsConfig.xml` ID refers to an installed mod, with or without `_steam`.
+pub fn is_installed_id(id: &str, installed_pkgs: &HashSet<String>) -> bool {
+    installed_pkgs.contains(id)
+        || id
+            .strip_suffix(STEAM_ID_SUFFIX)
+            .is_some_and(|base| installed_pkgs.contains(base))
 }
 
 /// Normalizes a slice of package IDs to lowercase and deduplicates while preserving order.

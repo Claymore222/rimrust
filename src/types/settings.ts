@@ -1,3 +1,5 @@
+import type { Language } from "../i18n";
+
 export interface AppPaths {
   gameDir: string | null;
   localModsDir: string | null;
@@ -32,4 +34,6 @@ export interface AppSettings {
   launchViaSteam: boolean;
   modColors: Record<string, string>;
   steamcmdPath?: string | null;
+  /** null follows the system language. */
+  language: Language | null;
 }

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import {
   AlertCircle,
   AlertTriangle,
@@ -27,6 +28,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ onOpenProfiles }: TopBarProps) {
+  const t = useT();
   const gameVersion = useModStore((s) => s.gameVersion);
   const issues = useModStore((s) => s.issues);
   const sortWarnings = useModStore((s) => s.sortWarnings);
@@ -126,7 +128,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
           {displayVersion && (
             <span
               className="text-[11px] font-mono text-zinc-500"
-              title={`RimWorld Sürümü: ${gameVersion || displayVersion}`}
+              title={t("RimWorld Sürümü: {0}", gameVersion || displayVersion)}
             >
               v{displayVersion}
             </span>
@@ -138,7 +140,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
         {/* Calm 4-Tab Switcher */}
         <nav
           role="tablist"
-          aria-label="Ana sekmeler"
+          aria-label={t("Ana sekmeler")}
           className="flex items-center gap-0.5 bg-[#0e0e12] p-0.5 rounded-md border border-zinc-800/70 shrink-0"
         >
           <button
@@ -153,7 +155,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
             }`}
           >
             <Package className="w-3.5 h-3.5 text-zinc-400" />
-            <span>Mod Yöneticisi</span>
+            <span>{t("Mod Yöneticisi")}</span>
           </button>
 
           <button
@@ -193,7 +195,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
                   : "text-zinc-400"
               }`}
             />
-            <span>Güncellemeler</span>
+            <span>{t("Güncellemeler")}</span>
             {outdatedCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 font-mono text-[10px] leading-tight">
                 {outdatedCount}
@@ -221,7 +223,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
                 }`}
               />
             )}
-            <span>İndirmeler</span>
+            <span>{t("İndirmeler")}</span>
             {isDownloading && totalJobsCount > 0 ? (
               <span className="px-1.5 py-0.2 rounded-full bg-sky-500/20 text-sky-300 font-mono text-[10px] leading-tight tabular-nums">
                 {doneJobsCount}/{totalJobsCount}
@@ -256,7 +258,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
               >
                 <Layers className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                 <span className="truncate">
-                  {activeProfile ? activeProfile.name : "Varsayılan Liste"}
+                  {activeProfile ? activeProfile.name : t("Varsayılan Liste")}
                 </span>
                 <ChevronDown className="w-3 h-3 text-zinc-500 shrink-0" />
               </button>
@@ -264,16 +266,16 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
               {isProfileMenuOpen && (
                 <div
                   role="menu"
-                  aria-label="Hızlı profil seçici"
+                  aria-label={t("Hızlı profil seçici")}
                   className="absolute left-0 top-full mt-1 z-40 w-60 rounded-md bg-[#18181f] border border-zinc-800 shadow-2xl shadow-black/75 py-1 text-xs text-zinc-200"
                 >
                   <div className="px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500 border-b border-zinc-800/80">
-                    Kayıtlı Profiller
+                    {t("Kayıtlı Profiller")}
                   </div>
 
                   {profiles.length === 0 ? (
                     <div className="px-2.5 py-2 text-[11px] text-zinc-500">
-                      Henüz kayıtlı profil yok.
+                      {t("Henüz kayıtlı profil yok.")}
                     </div>
                   ) : (
                     <div className="max-h-52 overflow-y-auto py-0.5">
@@ -319,7 +321,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
                         className="w-full px-2.5 py-1.5 hover:bg-zinc-800/70 text-amber-300/90 font-medium text-left flex items-center gap-1.5 transition-colors"
                       >
                         <Layers className="w-3.5 h-3.5" />
-                        <span>Profilleri Yönet...</span>
+                        <span>{t("Profilleri Yönet...")}</span>
                       </button>
                     </div>
                   )}
@@ -334,11 +336,11 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            title="Oyun veya Config klasörü eksik. Ayarlamak için tıklayın."
+            title={t("Oyun veya Config klasörü eksik. Ayarlamak için tıklayın.")}
             className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-500/12 text-amber-300 hover:bg-amber-500/20 transition-colors shrink-0"
           >
             <FolderCog className="w-3.5 h-3.5" />
-            <span>Yol Ayarla</span>
+            <span>{t("Yol Ayarla")}</span>
           </button>
         )}
       </div>
@@ -351,8 +353,8 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
               type="button"
               onClick={undo}
               disabled={historyPastCount === 0}
-              title="Geri Al (Ctrl+Z)"
-              aria-label="Geri Al"
+              title={t("Geri Al (Ctrl+Z)")}
+              aria-label={t("Geri Al")}
               className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
             >
               <Undo2 className="w-3.5 h-3.5" />
@@ -362,8 +364,8 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
               type="button"
               onClick={redo}
               disabled={historyFutureCount === 0}
-              title="Yinele (Ctrl+Y)"
-              aria-label="Yinele"
+              title={t("Yinele (Ctrl+Y)")}
+              aria-label={t("Yinele")}
               className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
             >
               <Redo2 className="w-3.5 h-3.5" />
@@ -374,7 +376,7 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
             <button
               type="button"
               onClick={() => setIssuesDrawerOpen(!isIssuesDrawerOpen)}
-              title="Doğrulama Sorunlarını Göster / Gizle"
+              title={t("Doğrulama Sorunlarını Göster / Gizle")}
               className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
                 isIssuesDrawerOpen
                   ? "bg-zinc-800 text-zinc-100"
@@ -399,10 +401,10 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
                       {warningCount}
                     </span>
                   )}
-                  <span className="hidden lg:inline text-zinc-300">Sorun</span>
+                  <span className="hidden lg:inline text-zinc-300">{t("{0|Sorun|Sorun}", errorCount + warningCount)}</span>
                 </>
               ) : (
-                <span className="hidden sm:inline">Sorun Yok</span>
+                <span className="hidden sm:inline">{t("Sorun Yok")}</span>
               )}
             </button>
           </>
@@ -415,19 +417,19 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
               requestScrollToUpdate();
               setSettingsOpen(true);
             }}
-            title={`RimRust v${availableAppUpdate.version} indirilebilir — yüklemek için tıklayın`}
+            title={t("RimRust v{0} indirilebilir — yüklemek için tıklayın", availableAppUpdate.version)}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 transition-colors shrink-0"
           >
             <Download className="w-3 h-3" />
-            <span>v{availableAppUpdate.version} Hazır</span>
+            <span>{t("v{0} Hazır", availableAppUpdate.version)}</span>
           </button>
         )}
 
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          title="Ayarlar"
-          aria-label="Ayarlar"
+          title={t("Ayarlar")}
+          aria-label={t("Ayarlar")}
           className="p-1.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 transition-colors"
         >
           <Settings className="w-4 h-4" />

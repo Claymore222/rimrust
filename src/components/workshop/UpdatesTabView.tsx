@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import {
   AlertTriangle,
   ArrowRight,
@@ -35,6 +36,7 @@ type UpdateFilter =
   | "all";
 
 export function UpdatesTabView() {
+  const t = useT();
   const updates = useDownloadStore((s) => s.updates);
   const hasCheckedUpdates = useDownloadStore((s) => s.hasCheckedUpdates);
   const isCheckingUpdates = useDownloadStore((s) => s.isCheckingUpdates);
@@ -66,7 +68,7 @@ export function UpdatesTabView() {
   const [query, setQuery] = useState("");
 
   const displayVersion = normalizeVersion(gameVersion || detectedVersion);
-  const versionLabel = displayVersion ? `v${displayVersion}` : "Mevcut Sürüm";
+  const versionLabel = displayVersion ? `v${displayVersion}` : t("Mevcut Sürüm");
 
   const counts = useMemo(() => {
     let outdated = 0;
@@ -163,7 +165,7 @@ export function UpdatesTabView() {
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-sm font-semibold text-zinc-100">
-              Mod Güncellemeleri
+              {t("Mod Güncellemeleri")}
             </h1>
             {displayVersion && (
               <span className="px-2 py-0.5 rounded bg-zinc-800/80 text-[11px] font-mono text-zinc-300">
@@ -176,12 +178,11 @@ export function UpdatesTabView() {
             <span>
               <strong className="text-zinc-300 font-mono">
                 {counts.outdated}
-              </strong>{" "}
-              güncelleme mevcut
+              </strong>{" "}{t("güncelleme mevcut")}
             </span>
             <span>•</span>
             <span className="text-emerald-400/90">
-              <strong className="font-mono">{counts.compatible}</strong> uyumlu
+              <strong className="font-mono">{counts.compatible}</strong>{" "}{t("uyumlu")}
             </span>
             <span>•</span>
             <span
@@ -189,15 +190,13 @@ export function UpdatesTabView() {
                 counts.incompatible > 0 ? "text-amber-300" : "text-zinc-500"
               }
             >
-              <strong className="font-mono">{counts.incompatible}</strong>{" "}
-              riskli / sürüm uyuşmuyor
+              <strong className="font-mono">{counts.incompatible}</strong>{" "}{t("riskli / sürüm uyuşmuyor")}
             </span>
             <span>•</span>
             <span>
               <strong className="text-zinc-300 font-mono">
                 {counts.backups}
-              </strong>{" "}
-              geri alınabilir yedek
+              </strong>{" "}{t("geri alınabilir yedek")}
             </span>
           </div>
         </div>
@@ -217,8 +216,8 @@ export function UpdatesTabView() {
             />
             <span>
               {isCheckingUpdates
-                ? "Denetleniyor..."
-                : "Güncellemeleri Denetle"}
+                ? t("Denetleniyor...")
+                : t("Güncellemeleri Denetle")}
             </span>
           </button>
 
@@ -226,11 +225,11 @@ export function UpdatesTabView() {
             type="button"
             onClick={() => void updateCompatibleOutdated()}
             disabled={counts.compatible === 0 || isDownloading}
-            title={`Yalnızca ${versionLabel} uyumlu olarak işaretlenmiş modları güvenle günceller`}
+            title={t("Yalnızca {0} uyumlu olarak işaretlenmiş modları güvenle günceller", versionLabel)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-emerald-600/90 hover:bg-emerald-500 text-zinc-950 disabled:opacity-35 disabled:hover:bg-emerald-600/90 transition-colors"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Uyumluları Güncelle ({counts.compatible})</span>
+            <span>{t("Uyumluları Güncelle ({0})", counts.compatible)}</span>
           </button>
 
           {counts.outdated > counts.compatible && (
@@ -238,11 +237,11 @@ export function UpdatesTabView() {
               type="button"
               onClick={() => void updateAllOutdated()}
               disabled={isDownloading}
-              title="Dikkat: Mevcut RimWorld sürüm etiketi olmayan veya belirsiz modları da günceller."
+              title={t("Dikkat: Mevcut RimWorld sürüm etiketi olmayan veya belirsiz modları da günceller.")}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800/70 hover:bg-amber-500/20 text-zinc-400 hover:text-amber-200 disabled:opacity-40 transition-colors"
             >
               <ArrowUpCircle className="w-3.5 h-3.5" />
-              <span>Tümünü Güncelle ({counts.outdated})</span>
+              <span>{t("Tümünü Güncelle ({0})", counts.outdated)}</span>
             </button>
           )}
         </div>
@@ -255,23 +254,23 @@ export function UpdatesTabView() {
             [
               {
                 id: "outdated",
-                label: `Güncelleme Olanlar (${counts.outdated})`,
+                label: t("Güncelleme Olanlar ({0})", counts.outdated),
               },
               {
                 id: "compatible",
-                label: `${versionLabel} Uyumlu (${counts.compatible})`,
+                label: t("{0} Uyumlu ({1})", versionLabel, counts.compatible),
               },
               {
                 id: "incompatible",
-                label: `Riskli / Uyumsuz (${counts.incompatible})`,
+                label: t("Riskli / Uyumsuz ({0})", counts.incompatible),
               },
               {
                 id: "backups",
-                label: `Yedeği Olanlar / Geri Al (${counts.backups})`,
+                label: t("Yedeği Olanlar / Geri Al ({0})", counts.backups),
               },
               {
                 id: "all",
-                label: `Tümü (${counts.total})`,
+                label: t("Tümü ({0})", counts.total),
               },
             ] as { id: UpdateFilter; label: string }[]
           ).map((tab) => (
@@ -296,14 +295,14 @@ export function UpdatesTabView() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Mod adı, packageId veya ID ara..."
+            placeholder={t("Mod adı, packageId veya ID ara...")}
             className="w-full h-7 pl-8 pr-6 rounded-md bg-[#0e0e12] border border-zinc-800/80 focus:border-zinc-600 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Aramayı temizle"
+              aria-label={t("Aramayı temizle")}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
             >
               <X className="w-3.5 h-3.5" />
@@ -327,11 +326,11 @@ export function UpdatesTabView() {
                 <span className="font-medium text-zinc-200 truncate">
                   {currentRunningJob
                     ? `${currentRunningJob.title ?? `Mod #${currentRunningJob.workshopId}`} — ${currentRunningJob.message}`
-                    : `${completedJobsCount} indirme işlemi tamamlandı.`}
+                    : t("{0} indirme işlemi tamamlandı.", completedJobsCount)}
                 </span>
                 {activeJobs.length > 0 && (
                   <span className="text-[11px] font-mono text-zinc-400 shrink-0">
-                    ({activeJobs.length} aktif / {orderedJobs.length} toplam)
+                    {t("({0} aktif / {1} toplam)", activeJobs.length, orderedJobs.length)}
                   </span>
                 )}
               </div>
@@ -359,7 +358,7 @@ export function UpdatesTabView() {
               onClick={() => setActiveTab("downloads")}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium text-sky-300 hover:text-sky-200 hover:bg-sky-500/12 transition-colors"
             >
-              <span>İndirmeler &amp; Konsolu Gör</span>
+              <span>{t("İndirmeler & Konsolu Gör")}</span>
               <ArrowRight className="w-3 h-3" />
             </button>
             {isDownloading && (
@@ -369,7 +368,7 @@ export function UpdatesTabView() {
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 transition-colors"
               >
                 <Ban className="w-3 h-3" />
-                <span>İptal Et</span>
+                <span>{t("İptal Et")}</span>
               </button>
             )}
             {completedJobsCount > 0 && (
@@ -379,7 +378,7 @@ export function UpdatesTabView() {
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70 transition-colors"
               >
                 <Eraser className="w-3 h-3" />
-                <span>Temizle</span>
+                <span>{t("Temizle")}</span>
               </button>
             )}
           </div>
@@ -395,11 +394,10 @@ export function UpdatesTabView() {
             </div>
             <div className="space-y-1 max-w-md">
               <h2 className="text-sm font-medium text-zinc-200">
-                Güncellemeleri kontrol etmeye hazır
+                {t("Güncellemeleri kontrol etmeye hazır")}
               </h2>
               <p className="text-xs text-zinc-500 leading-relaxed">
-                SteamCMD ile indirilen modlarınızın güncel olup olmadığını ve{" "}
-                {versionLabel} sürümüyle uyumluluğunu tek tıkla denetleyin.
+                {t("SteamCMD ile indirilen modlarınızın güncel olup olmadığını ve {0} sürümüyle uyumluluğunu tek tıkla denetleyin.", versionLabel)}
               </p>
             </div>
             <button
@@ -413,8 +411,8 @@ export function UpdatesTabView() {
               />
               <span>
                 {isCheckingUpdates
-                  ? "Denetleniyor..."
-                  : "Güncellemeleri Denetle"}
+                  ? t("Denetleniyor...")
+                  : t("Güncellemeleri Denetle")}
               </span>
             </button>
           </div>
@@ -423,8 +421,8 @@ export function UpdatesTabView() {
             <CheckCircle2 className="w-8 h-8 text-emerald-500/75" />
             <p className="text-sm font-medium text-zinc-300">
               {filter === "outdated" && counts.outdated === 0
-                ? "Tüm takip edilen modlar güncel!"
-                : "Bu filtreyle eşleşen mod bulunamadı."}
+                ? t("Tüm takip edilen modlar güncel!")
+                : t("Bu filtreyle eşleşen mod bulunamadı.")}
             </p>
             {filter !== "all" && counts.total > 0 && (
               <button
@@ -435,7 +433,7 @@ export function UpdatesTabView() {
                 }}
                 className="text-xs text-amber-400 hover:underline mt-1"
               >
-                Tüm takip edilen modları göster ({counts.total})
+                {t("Tüm takip edilen modları göster ({0})", counts.total)}
               </button>
             )}
           </div>
@@ -466,7 +464,7 @@ export function UpdatesTabView() {
                         onClick={() =>
                           openWorkshopTab(getWorkshopUrl(item.workshopId))
                         }
-                        title="Steam Workshop sekmesinde aç"
+                        title={t("Steam Workshop sekmesinde aç")}
                         className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500 hover:text-sky-300 transition-colors shrink-0"
                       >
                         <span>#{item.workshopId}</span>
@@ -479,7 +477,7 @@ export function UpdatesTabView() {
 
                     {/* Version Comparison Row */}
                     <div className="flex items-center gap-2 flex-wrap text-[11px]">
-                      <span className="text-zinc-500">Yerel:</span>
+                      <span className="text-zinc-500">{t("Yerel:")}</span>
                       <div className="flex items-center gap-1 flex-wrap">
                         {item.localSupportedVersions.length > 0 ? (
                           item.localSupportedVersions.map((v) => (
@@ -520,7 +518,7 @@ export function UpdatesTabView() {
                             );
                           })
                         ) : (
-                          <span className="text-zinc-600 italic">Etiket yok</span>
+                          <span className="text-zinc-600 italic">{t("Etiket yok")}</span>
                         )}
                       </div>
                     </div>
@@ -528,7 +526,7 @@ export function UpdatesTabView() {
                     {/* Timestamps */}
                     <div className="flex items-center gap-2.5 flex-wrap text-[11px] text-zinc-500">
                       <span>
-                        Yerel: {formatRelativeTimestamp(item.localUpdatedAt)}
+                        {t("Yerel: {0}", formatRelativeTimestamp(item.localUpdatedAt))}
                       </span>
                       <span>•</span>
                       <span>
@@ -539,7 +537,7 @@ export function UpdatesTabView() {
                           <span>•</span>
                           <span className="inline-flex items-center gap-1 text-zinc-400">
                             <History className="w-3 h-3 text-zinc-500" />
-                            Yedek: {formatRelativeTimestamp(item.backupCreatedAt)}
+                            {t("Yedek: {0}", formatRelativeTimestamp(item.backupCreatedAt))}
                           </span>
                         </>
                       )}
@@ -552,17 +550,17 @@ export function UpdatesTabView() {
                     {item.compatibility === "compatible" ? (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-500/12 text-emerald-300">
                         <CheckCircle2 className="w-3 h-3" />
-                        <span>{versionLabel} Uyumlu</span>
+                        <span>{t("{0} Uyumlu", versionLabel)}</span>
                       </span>
                     ) : item.compatibility === "incompatible" ? (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-rose-500/12 text-rose-300">
                         <AlertTriangle className="w-3 h-3" />
-                        <span>{versionLabel} Etiketi Yok (Riskli)</span>
+                        <span>{t("{0} Etiketi Yok (Riskli)", versionLabel)}</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-800/80 text-zinc-400">
                         <HelpCircle className="w-3 h-3" />
-                        <span>Sürüm Etiketi Belirsiz</span>
+                        <span>{t("Sürüm Etiketi Belirsiz")}</span>
                       </span>
                     )}
 
@@ -573,10 +571,10 @@ export function UpdatesTabView() {
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           <span>
                             {job.status === "installing"
-                              ? "Kuruluyor..."
+                              ? t("Kuruluyor...")
                               : job.percent !== null
                                 ? `${Math.round(job.percent)}%`
-                                : "Sırada..."}
+                                : t("Sırada...")}
                           </span>
                         </span>
                       ) : item.compatibility === "compatible" ? (
@@ -590,7 +588,7 @@ export function UpdatesTabView() {
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600/90 hover:bg-emerald-500 text-zinc-950 transition-colors"
                         >
                           <ArrowUpCircle className="w-3.5 h-3.5" />
-                          <span>Güncelle</span>
+                          <span>{t("Güncelle")}</span>
                         </button>
                       ) : (
                         <button
@@ -603,13 +601,13 @@ export function UpdatesTabView() {
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200 transition-colors"
                         >
                           <ArrowUpCircle className="w-3.5 h-3.5" />
-                          <span>Yine de Güncelle</span>
+                          <span>{t("Yine de Güncelle")}</span>
                         </button>
                       )
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] text-zinc-500">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500/70" />
-                        <span>Güncel</span>
+                        <span>{t("Güncel")}</span>
                       </span>
                     )}
 
@@ -619,7 +617,7 @@ export function UpdatesTabView() {
                         type="button"
                         disabled={Boolean(rollingBackId) || isDownloading}
                         onClick={() => void handleRollback(item.workshopId)}
-                        title="Güncelleme öncesi yedeği geri yükle"
+                        title={t("Güncelleme öncesi yedeği geri yükle")}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 disabled:opacity-45 transition-colors"
                       >
                         {isRollingBack ? (
@@ -629,8 +627,8 @@ export function UpdatesTabView() {
                         )}
                         <span>
                           {isRollingBack
-                            ? "Geri Yükleniyor..."
-                            : "Eski Sürüme Dön"}
+                            ? t("Geri Yükleniyor...")
+                            : t("Eski Sürüme Dön")}
                         </span>
                       </button>
                     )}
@@ -646,9 +644,7 @@ export function UpdatesTabView() {
       <div className="shrink-0 bg-[#131318] border-t border-zinc-800/70 px-5 py-2 flex items-center gap-2 text-[11px] text-zinc-500">
         <Info className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
         <span>
-          Her güncellemeden önce mevcut mod klasörünün otomatik yedeği alınır;
-          bir güncelleme kaydını bozarsa &ldquo;Eski Sürüme Dön&rdquo; ile tek
-          tıkla geri yükleyebilirsin.
+          {t("Her güncellemeden önce mevcut mod klasörünün otomatik yedeği alınır; bir güncelleme kaydını bozarsa “Eski Sürüme Dön” ile tek tıkla geri yükleyebilirsin.")}
         </span>
       </div>
     </div>

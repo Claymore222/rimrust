@@ -1,3 +1,4 @@
+import { getLocale, t, type MessageKey } from "../i18n";
 import type { ModMetadata, ModSource } from "../types/mod";
 import type { ModIssue } from "../types/validation";
 
@@ -14,7 +15,7 @@ export const OFFICIAL_EXPANSION_IDS = new Set<string>([
 
 export interface ModTagColor {
   id: string;
-  label: string;
+  label: MessageKey;
   hex: string;
 }
 
@@ -109,13 +110,13 @@ export function getIssuesForMod(
 }
 
 export function formatRelativeTimestamp(epochSeconds: number | null): string {
-  if (!epochSeconds) return "Hiç güncellenmedi";
+  if (!epochSeconds) return t("Hiç güncellenmedi");
   const ms = epochSeconds > 1e12 ? epochSeconds : epochSeconds * 1000;
   const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  if (diffSec < 60) return "Az önce";
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} dk önce`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} sa önce`;
+  if (diffSec < 60) return t("Az önce");
+  if (diffSec < 3600) return t("{0} dk önce", Math.floor(diffSec / 60));
+  if (diffSec < 86400) return t("{0} sa önce", Math.floor(diffSec / 3600));
   const days = Math.floor(diffSec / 86400);
-  if (days < 30) return `${days} gün önce`;
-  return new Date(ms).toLocaleDateString("tr-TR");
+  if (days < 30) return t("{0} gün önce", days);
+  return new Date(ms).toLocaleDateString(getLocale());
 }

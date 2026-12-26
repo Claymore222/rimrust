@@ -1,3 +1,4 @@
+import { getLocale, useT } from "../../i18n";
 import {
   CheckCircle2,
   ChevronDown,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import type { FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toBasePackageId } from "../../utils/activeList";
 import { useDownloadStore } from "../../store/useDownloadStore";
 import { useModStore } from "../../store/useModStore";
 import { useProfileStore } from "../../store/useProfileStore";
@@ -30,7 +32,7 @@ type ProfilesModalTab = "profiles" | "history";
 
 function formatSnapshotDate(ts: number): string {
   const ms = ts > 1e12 ? ts : ts * 1000;
-  return new Date(ms).toLocaleString("tr-TR", {
+  return new Date(ms).toLocaleString(getLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -40,6 +42,7 @@ function formatSnapshotDate(ts: number): string {
 }
 
 export function ProfilesModal() {
+  const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const isOpen = useProfileStore((s) => s.isProfilesOpen);
@@ -70,6 +73,7 @@ export function ProfilesModal() {
   const modsByUid = useModStore((s) => s.modsByUid);
   const modsByPackageId = useModStore((s) => s.modsByPackageId);
   const getActivePackageIds = useModStore((s) => s.getActivePackageIds);
+  const getActiveConfigIds = useModStore((s) => s.getActiveConfigIds);
   const applyActivePackageIds = useModStore((s) => s.applyActivePackageIds);
   const showToast = useModStore((s) => s.showToast);
 
@@ -164,7 +168,7 @@ export function ProfilesModal() {
     const saved = await saveProfile(
       newName,
       newDesc || null,
-      getActivePackageIds(),
+      getActiveConfigIds(),
     );
     if (saved) {
       setNewName("");
@@ -215,11 +219,10 @@ export function ProfilesModal() {
               id="profiles-modal-title"
               className="text-sm font-semibold text-zinc-100"
             >
-              Mod Profilleri, İçe Aktarma &amp; Kayıt Geçmişi
+              {t("Mod Profilleri, İçe Aktarma & Kayıt Geçmişi")}
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Profilleri yönetin, RimPy XML veya RimWorld Save (.rws) içe
-              aktarın ya da eski kayıtlara dönün.
+              {t("Profilleri yönetin, RimPy XML veya RimWorld Save (.rws) içe aktarın ya da eski kayıtlara dönün.")}
             </p>
           </div>
         </div>
@@ -227,7 +230,7 @@ export function ProfilesModal() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="Profilleri kapat"
+          aria-label={t("Profilleri kapat")}
           className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
         >
           <X className="w-4 h-4" />
@@ -246,7 +249,7 @@ export function ProfilesModal() {
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>Profiller &amp; İçe Aktar</span>
+          <span>{t("Profiller & İçe Aktar")}</span>
         </button>
 
         <button
@@ -262,7 +265,7 @@ export function ProfilesModal() {
           }`}
         >
           <History className="w-3.5 h-3.5" />
-          <span>Kayıt Geçmişi (Diff)</span>
+          <span>{t("Kayıt Geçmişi (Diff)")}</span>
           {history.length > 0 && (
             <span className="px-1.5 py-0.2 rounded bg-zinc-900 text-[10px] font-mono text-zinc-400">
               {history.length}
@@ -279,14 +282,13 @@ export function ProfilesModal() {
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Yeni Profil Kaydet
+                  {t("Yeni Profil Kaydet")}
                 </h2>
                 <span className="text-xs text-zinc-500">
-                  Mevcut aktif liste:{" "}
+                  {t("Mevcut aktif liste:")}{" "}
                   <strong className="text-zinc-200 font-mono">
                     {activeCount}
-                  </strong>{" "}
-                  mod
+                  </strong>{" "}{t("mod")}
                 </span>
               </div>
 
@@ -299,14 +301,14 @@ export function ProfilesModal() {
                     type="text"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Profil adı (örn. Ortaçağ 1.6, Combat Extended)"
+                    placeholder={t("Profil adı (örn. Ortaçağ 1.6, Combat Extended)")}
                     className="h-8 px-2.5 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none"
                   />
                   <input
                     type="text"
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
-                    placeholder="Açıklama (isteğe bağlı)"
+                    placeholder={t("Açıklama (isteğe bağlı)")}
                     className="h-8 px-2.5 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none"
                   />
                 </div>
@@ -322,7 +324,7 @@ export function ProfilesModal() {
                     ) : (
                       <Plus className="w-3.5 h-3.5" />
                     )}
-                    <span>Mevcut Listeyi Profil Olarak Kaydet</span>
+                    <span>{t("Mevcut Listeyi Profil Olarak Kaydet")}</span>
                   </button>
                 </div>
               </form>
@@ -332,7 +334,7 @@ export function ProfilesModal() {
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Kayıtlı Profiller ({profiles.length})
+                  {t("Kayıtlı Profiller ({0})", profiles.length)}
                 </h2>
                 <button
                   type="button"
@@ -343,14 +345,13 @@ export function ProfilesModal() {
                   <RefreshCw
                     className={`w-3 h-3 ${isLoadingProfiles ? "animate-spin" : ""}`}
                   />
-                  <span>Yenile</span>
+                  <span>{t("Yenile")}</span>
                 </button>
               </div>
 
               {profiles.length === 0 ? (
                 <div className="rounded-lg bg-[#111116] border border-zinc-800/80 p-6 text-center text-xs text-zinc-500">
-                  Henüz kayıtlı profil yok. Yukarıdan mevcut mod listenizi
-                  profil olarak kaydedebilirsiniz.
+                  {t("Henüz kayıtlı profil yok. Yukarıdan mevcut mod listenizi profil olarak kaydedebilirsiniz.")}
                 </div>
               ) : (
                 <div className="rounded-lg bg-[#111116] border border-zinc-800/80 divide-y divide-zinc-800/70 max-h-52 overflow-y-auto">
@@ -371,12 +372,12 @@ export function ProfilesModal() {
                               {profile.name}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-zinc-800 font-mono text-[10px] text-zinc-400 shrink-0">
-                              {profile.activeIds.length} mod
+                              {t("{0} mod", profile.activeIds.length)}
                             </span>
                             {isCurrent && (
                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-medium shrink-0">
                                 <CheckCircle2 className="w-2.5 h-2.5" />
-                                Seçili
+                                {t("Seçili")}
                               </span>
                             )}
                           </div>
@@ -386,8 +387,7 @@ export function ProfilesModal() {
                             </p>
                           )}
                           <div className="text-[10px] text-zinc-500 mt-0.5">
-                            Güncellendi:{" "}
-                            {formatRelativeTimestamp(profile.updatedAt)}
+                            {t("Güncellendi: {0}", formatRelativeTimestamp(profile.updatedAt))}
                           </div>
                         </div>
 
@@ -401,7 +401,7 @@ export function ProfilesModal() {
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600/90 hover:bg-emerald-500 text-zinc-950 transition-colors"
                           >
                             <FolderCheck className="w-3.5 h-3.5" />
-                            <span>Yükle</span>
+                            <span>{t("Yükle")}</span>
                           </button>
 
                           <button
@@ -410,22 +410,22 @@ export function ProfilesModal() {
                               void saveProfile(
                                 profile.name,
                                 profile.description,
-                                getActivePackageIds(),
+                                getActiveConfigIds(),
                                 profile.id,
                               )
                             }
-                            title="Bu profili mevcut aktif mod listesiyle güncelle"
+                            title={t("Bu profili mevcut aktif mod listesiyle güncelle")}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
                           >
                             <Save className="w-3.5 h-3.5 text-zinc-400" />
-                            <span>Üzerine Kaydet</span>
+                            <span>{t("Üzerine Kaydet")}</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => void deleteProfile(profile.id)}
-                            title="Profili sil"
-                            aria-label={`${profile.name} profilini sil`}
+                            title={t("Profili sil")}
+                            aria-label={t("{0} profilini sil", profile.name)}
                             className="p-1.5 rounded-md text-zinc-500 hover:text-rose-300 hover:bg-rose-500/12 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -441,7 +441,7 @@ export function ProfilesModal() {
             {/* RimPy / RimSort / Save (.rws) Import & Export */}
             <section className="space-y-2.5">
               <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                İçe &amp; Dışa Aktarma (XML / Save .rws)
+                {t("İçe & Dışa Aktarma (XML / Save .rws)")}
               </h2>
 
               <div className="rounded-lg bg-[#111116] border border-zinc-800/80 p-3.5 space-y-3">
@@ -457,7 +457,7 @@ export function ProfilesModal() {
                     ) : (
                       <FileUp className="w-3.5 h-3.5 text-zinc-400" />
                     )}
-                    <span>RimPy / XML İçe Aktar</span>
+                    <span>{t("RimPy / XML İçe Aktar")}</span>
                   </button>
 
                   <button
@@ -473,7 +473,7 @@ export function ProfilesModal() {
                     ) : (
                       <HardDriveDownload className="w-3.5 h-3.5 text-amber-400" />
                     )}
-                    <span>Save (.rws) Dosyasından Çek</span>
+                    <span>{t("Save (.rws) Dosyasından Çek")}</span>
                   </button>
                 </div>
 
@@ -489,7 +489,7 @@ export function ProfilesModal() {
                     ) : (
                       <FileDown className="w-3.5 h-3.5 text-zinc-400" />
                     )}
-                    <span>XML Dışa Aktar</span>
+                    <span>{t("XML Dışa Aktar")}</span>
                   </button>
 
                   <button
@@ -501,7 +501,7 @@ export function ProfilesModal() {
                     className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800/70 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 transition-colors"
                   >
                     <ClipboardCopy className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>Metin Kopyala</span>
+                    <span>{t("Metin Kopyala")}</span>
                   </button>
 
                   <button
@@ -522,8 +522,7 @@ export function ProfilesModal() {
                   <div className="rounded-lg bg-[#181410] border border-amber-500/30 p-3 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs font-medium text-amber-200">
-                        İçe aktarılan listede kurulu olmayan{" "}
-                        {lastImportResult.missingMods.length} mod bulundu
+                        {t("İçe aktarılan listede kurulu olmayan {0} mod bulundu", lastImportResult.missingMods.length)}
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -535,14 +534,14 @@ export function ProfilesModal() {
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>
-                              Eksik Modları İndir ({downloadableMissing.length})
+                              {t("Eksik Modları İndir ({0})", downloadableMissing.length)}
                             </span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={clearLastImportResult}
-                          aria-label="Eksik mod özetini kapat"
+                          aria-label={t("Eksik mod özetini kapat")}
                           className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -568,7 +567,7 @@ export function ProfilesModal() {
                             </span>
                           ) : (
                             <span className="text-[10px] text-zinc-600 shrink-0">
-                              Workshop ID yok
+                              {t("Workshop ID yok")}
                             </span>
                           )}
                         </div>
@@ -585,11 +584,10 @@ export function ProfilesModal() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                  ModsConfig.xml Kayıt Geçmişi ({history.length})
+                  {t("ModsConfig.xml Kayıt Geçmişi ({0})", history.length)}
                 </h2>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Her kaydetmede otomatik anlık görüntü alınır. Mevcut listenle
-                  farkını inceleyip tek tıkla dönebilirsin.
+                  {t("Her kaydetmede otomatik anlık görüntü alınır. Mevcut listenle farkını inceleyip tek tıkla dönebilirsin.")}
                 </p>
               </div>
 
@@ -602,19 +600,20 @@ export function ProfilesModal() {
                 <RefreshCw
                   className={`w-3 h-3 ${isLoadingHistory ? "animate-spin" : ""}`}
                 />
-                <span>Yenile</span>
+                <span>{t("Yenile")}</span>
               </button>
             </div>
 
             {history.length === 0 ? (
               <div className="rounded-lg bg-[#111116] border border-zinc-800/80 p-8 text-center text-xs text-zinc-500">
-                Henüz kayıt geçmişi yok. Mod listeni kaydettiğinde (Ctrl+S)
-                anlık görüntüler burada görünecek.
+                {t("Henüz kayıt geçmişi yok. Mod listeni kaydettiğinde (Ctrl+S) anlık görüntüler burada görünecek.")}
               </div>
             ) : (
               <div className="space-y-2">
                 {history.map((snap) => {
-                  const snapNormIds = snap.activeIds.map(normalizePkgId);
+                  const snapNormIds = snap.activeIds.map((id) =>
+                    toBasePackageId(id, modsByPackageId),
+                  );
                   const snapSet = new Set(snapNormIds);
 
                   // Diff if user restores this snapshot:
@@ -652,24 +651,24 @@ export function ProfilesModal() {
                                 {snap.label ?? formatSnapshotDate(snap.timestamp)}
                               </span>
                               <span className="px-1.5 py-0.5 rounded bg-zinc-800 font-mono text-[10px] text-zinc-400">
-                                {snap.activeIds.length} mod
+                                {t("{0} mod", snap.activeIds.length)}
                               </span>
                               {hasDiff ? (
                                 <span className="inline-flex items-center gap-1.5 text-[11px] font-mono">
                                   {willAdd.length > 0 && (
                                     <span className="text-emerald-400">
-                                      +{willAdd.length} eklenir
+                                      {t("+{0} eklenir", willAdd.length)}
                                     </span>
                                   )}
                                   {willRemove.length > 0 && (
                                     <span className="text-rose-400">
-                                      -{willRemove.length} çıkarılır
+                                      {t("-{0} çıkarılır", willRemove.length)}
                                     </span>
                                   )}
                                 </span>
                               ) : (
                                 <span className="text-[11px] text-zinc-500">
-                                  Mevcut liste ile aynı
+                                  {t("Mevcut liste ile aynı")}
                                 </span>
                               )}
                             </div>
@@ -689,7 +688,7 @@ export function ProfilesModal() {
                               );
                               showToast(
                                 "success",
-                                `Geçmiş liste yüklendi (${applied} mod). Kaydetmek için Ctrl+S.`,
+                                t("Geçmiş liste yüklendi ({0} mod). Kaydetmek için Ctrl+S.", applied),
                                 3400,
                               );
                               setOpen(false);
@@ -697,14 +696,14 @@ export function ProfilesModal() {
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600/90 hover:bg-emerald-500 text-zinc-950 transition-colors"
                           >
                             <RotateCcw className="w-3 h-3" />
-                            <span>Bu Listeye Dön</span>
+                            <span>{t("Bu Listeye Dön")}</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => void deleteModHistoryEntry(snap.id)}
-                            title="Bu geçmiş kaydını sil"
-                            aria-label="Geçmiş kaydını sil"
+                            title={t("Bu geçmiş kaydını sil")}
+                            aria-label={t("Geçmiş kaydını sil")}
                             className="p-1.5 rounded-md text-zinc-500 hover:text-rose-300 hover:bg-rose-500/12 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -716,15 +715,14 @@ export function ProfilesModal() {
                         <div className="px-4 py-2.5 bg-[#0d0d12] border-t border-zinc-800/80 space-y-2 text-[11px]">
                           {!hasDiff ? (
                             <div className="text-zinc-500">
-                              Bu anlık görüntü şu anki aktif mod listenle aynı
-                              modları içeriyor.
+                              {t("Bu anlık görüntü şu anki aktif mod listenle aynı modları içeriyor.")}
                             </div>
                           ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               {willAdd.length > 0 && (
                                 <div className="space-y-1">
                                   <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                                    Geri Dönünce Eklenecek ({willAdd.length})
+                                    {t("Geri Dönünce Eklenecek ({0})", willAdd.length)}
                                   </div>
                                   <ul className="space-y-0.5 max-h-36 overflow-y-auto">
                                     {willAdd.map((pkg) => (
@@ -743,7 +741,7 @@ export function ProfilesModal() {
                               {willRemove.length > 0 && (
                                 <div className="space-y-1">
                                   <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-400">
-                                    Geri Dönünce Çıkarılacak ({willRemove.length})
+                                    {t("Geri Dönünce Çıkarılacak ({0})", willRemove.length)}
                                   </div>
                                   <ul className="space-y-0.5 max-h-36 overflow-y-auto">
                                     {willRemove.map((pkg) => (
@@ -778,7 +776,7 @@ export function ProfilesModal() {
           onClick={() => setOpen(false)}
           className="px-4 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
         >
-          Kapat
+          {t("Kapat")}
         </button>
       </div>
     </dialog>

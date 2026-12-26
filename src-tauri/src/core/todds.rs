@@ -1,5 +1,6 @@
 #[cfg(windows)]
 #[cfg(windows)]
+use crate::tr;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -191,12 +192,20 @@ fn select_todds_asset<'a>(assets: &'a [Value]) -> Option<(&'a str, &'a str)> {
 fn extract_todds_archive(bytes: &[u8], _asset_name: &str, target_dir: &Path) -> Result<(), AppError> {
     let cursor = std::io::Cursor::new(bytes);
     let mut archive = zip::ZipArchive::new(cursor)
-        .map_err(|e| AppError::Process(format!("Failed to open todds zip archive: {}", e)))?;
+        .map_err(|e| AppError::Process(tr!(
+            "todds zip arşivi açılamadı: {}",
+            "Failed to open todds zip archive: {}",
+            e
+        )))?;
 
     for i in 0..archive.len() {
         let mut file = archive
             .by_index(i)
-            .map_err(|e| AppError::Process(format!("Failed to read zip entry {}: {}", i, e)))?;
+            .map_err(|e| AppError::Process(tr!(
+                "Zip içindeki {}. öğe okunamadı: {}",
+                "Failed to read zip entry {}: {}",
+                i, e
+            )))?;
         let Some(rel_path) = file.enclosed_name() else {
             continue;
         };
@@ -226,9 +235,14 @@ fn extract_todds_archive(bytes: &[u8], asset_name: &str, target_dir: &Path) -> R
         let mut archive = tar::Archive::new(gz);
         archive
             .unpack(target_dir)
-            .map_err(|e| AppError::Process(format!("Failed to extract todds tar.gz: {}", e)))?;
+            .map_err(|e| AppError::Process(tr!(
+                "todds tar.gz arşivi açılamadı: {}",
+                "Failed to extract todds tar.gz: {}",
+                e
+            )))?;
     } else {
-        return Err(AppError::Process(format!(
+        return Err(AppError::Process(tr!(
+            "todds için desteklenmeyen arşiv türü: {}",
             "Unsupported archive format for Unix todds setup: {}",
             asset_name
         )));
@@ -253,7 +267,10 @@ pub async fn setup_todds(app: &AppHandle) -> Result<ToddsStatus, AppError> {
         true,
         "optimize",
         "info",
-        "GitHub üzerinden en son todds sürümü kontrol ediliyor...",
+        tr!(
+            "GitHub üzerinden en son todds sürümü kontrol ediliyor...",
+            "Checking GitHub for the latest todds release...",
+        ),
         false,
         false,
     );
@@ -276,12 +293,18 @@ pub async fn setup_todds(app: &AppHandle) -> Result<ToddsStatus, AppError> {
         .get("assets")
         .and_then(Value::as_array)
         .ok_or_else(|| {
-            AppError::Network("GitHub release metadata did not contain any assets".to_string())
+            AppError::Network(tr!(
+                "GitHub sürümünde indirilebilir dosya bulunamadı",
+                "GitHub release metadata did not contain any assets",
+            ))
         })?;
 
     let (asset_name, download_url) = select_todds_asset(assets).ok_or_else(|| {
         AppError::PathNotFound(
-            "No compatible todds release archive found for this operating system".to_string(),
+            tr!(
+                "Bu işletim sistemi için uygun todds arşivi bulunamadı",
+                "No compatible todds release archive found for this operating system",
+            ),
         )
     })?;
 
@@ -293,7 +316,7 @@ pub async fn setup_todds(app: &AppHandle) -> Result<ToddsStatus, AppError> {
         true,
         "optimize",
         "info",
-        format!("todds indiriliyor: {}...", asset_name_owned),
+        tr!("todds indiriliyor: {}...", "Downloading todds: {}...", asset_name_owned),
         false,
         false,
     );
@@ -311,8 +334,9 @@ pub async fn setup_todds(app: &AppHandle) -> Result<ToddsStatus, AppError> {
         true,
         "optimize",
         "info",
-        format!(
+        tr!(
             "{} bayt indirildi. {} dizinine çıkartılıyor...",
+            "Downloaded {} bytes. Extracting to {}...",
             archive_bytes.len(),
             clean_path_string(&dir)
         ),
@@ -335,12 +359,18 @@ pub async fn setup_todds(app: &AppHandle) -> Result<ToddsStatus, AppError> {
             false,
             "optimize",
             "error",
-            "todds arşivden çıkartıldı ancak çalıştırılabilir dosya bulunamadı.",
+            tr!(
+                "todds arşivden çıkartıldı ancak çalıştırılabilir dosya bulunamadı.",
+                "todds was extracted, but its executable was not found.",
+            ),
             true,
             false,
         );
         return Err(AppError::Process(
-            "todds executable was not found after extraction".to_string(),
+            tr!(
+                "Arşiv açıldı ama todds dosyası bulunamadı",
+                "todds executable was not found after extraction",
+            ),
         ));
     }
 
@@ -349,7 +379,7 @@ pub async fn setup_todds(app: &AppHandle) -> Result<ToddsStatus, AppError> {
         false,
         "optimize",
         "info",
-        "todds kurulumu tamamlandı.",
+        tr!("todds kurulumu tamamlandı.", "todds setup complete."),
         true,
         true,
     );
@@ -436,7 +466,10 @@ pub async fn run_todds(
 ) -> Result<(), AppError> {
     let exe = resolve_todds_executable(&app).ok_or_else(|| {
         AppError::PathNotFound(
-            "todds is not installed. Run todds setup first.".to_string(),
+            tr!(
+                "todds kurulu değil. Önce todds'u kurun.",
+                "todds is not installed. Run todds setup first.",
+            ),
         )
     })?;
 
@@ -447,12 +480,15 @@ pub async fn run_todds(
             false,
             &mode,
             "warn",
-            "İşlenecek geçerli mod klasörü bulunamadı.",
+            tr!("İşlenecek geçerli mod klasörü bulunamadı.", "No valid mod folders to process."),
             true,
             false,
         );
         return Err(AppError::InvalidInput(
-            "No valid mod directories found for todds".to_string(),
+            tr!(
+                "todds için geçerli mod klasörü bulunamadı",
+                "No valid mod directories found for todds",
+            ),
         ));
     }
 
@@ -463,8 +499,9 @@ pub async fn run_todds(
         true,
         &mode,
         "info",
-        format!(
+        tr!(
             "todds başlatılıyor ({} mod klasörü)...",
+            "Starting todds ({} mod folders)...",
             existing_dirs.len()
         ),
         false,
@@ -485,7 +522,11 @@ pub async fn run_todds(
 
     let mut child = cmd
         .spawn()
-        .map_err(|e| AppError::Process(format!("Failed to launch todds: {}", e)))?;
+        .map_err(|e| AppError::Process(tr!(
+            "todds başlatılamadı: {}",
+            "Failed to launch todds: {}",
+            e
+        )))?;
 
     let (tx, mut rx) = mpsc::unbounded_channel::<(String, bool)>();
     if let Some(stdout) = child.stdout.take() {
@@ -537,7 +578,10 @@ pub async fn run_todds(
             false,
             &mode,
             "warn",
-            "todds işlemi kullanıcı tarafından iptal edildi.",
+            tr!(
+                "todds işlemi kullanıcı tarafından iptal edildi.",
+                "The todds job was cancelled by the user.",
+            ),
             true,
             false,
         );
@@ -556,9 +600,9 @@ pub async fn run_todds(
             &mode,
             "info",
             if mode.eq_ignore_ascii_case("clean") {
-                "DDS doku temizliği tamamlandı."
+                tr!("DDS doku temizliği tamamlandı.", "DDS texture cleanup complete.")
             } else {
-                "DDS doku optimizasyonu tamamlandı."
+                tr!("DDS doku optimizasyonu tamamlandı.", "DDS texture optimization complete.")
             },
             true,
             true,
@@ -569,7 +613,7 @@ pub async fn run_todds(
             false,
             &mode,
             "error",
-            format!("todds hata kodu ile sonlandı: {}", status),
+            tr!("todds hata kodu ile sonlandı: {}", "todds exited with an error code: {}", status),
             true,
             false,
         );

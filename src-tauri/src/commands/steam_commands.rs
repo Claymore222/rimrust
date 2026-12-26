@@ -1,3 +1,4 @@
+use crate::tr;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
@@ -125,7 +126,7 @@ pub async fn enqueue_workshop_downloads(
 ) -> Result<(), AppError> {
     if workshop_ids.is_empty() {
         return Err(AppError::InvalidInput(
-            "No Workshop IDs provided for download".to_string(),
+            tr!("İndirilecek Workshop ID verilmedi", "No Workshop IDs provided for download"),
         ));
     }
 
@@ -134,8 +135,10 @@ pub async fn enqueue_workshop_downloads(
     let status = steamcmd::check_status(&app, custom_steamcmd_path.as_deref())?;
     if !status.installed {
         return Err(AppError::PathNotFound(
-            "SteamCMD is not installed. Please set up SteamCMD or configure its path in Settings."
-                .to_string(),
+            tr!(
+                "SteamCMD kurulu değil. SteamCMD'yi kurun veya Ayarlar'dan yolunu seçin.",
+                "SteamCMD is not installed. Please set up SteamCMD or configure its path in Settings.",
+            ),
         ));
     }
 
@@ -160,8 +163,10 @@ pub async fn enqueue_workshop_downloads(
             .local_mods_dir
             .ok_or_else(|| {
                 AppError::PathNotFound(
-                    "RimWorld local Mods directory is not configured. Please set it in Settings."
-                        .to_string(),
+                    tr!(
+                        "RimWorld yerel Mods klasörü ayarlanmamış. Ayarlar'dan seçin.",
+                        "RimWorld local Mods directory is not configured. Please set it in Settings.",
+                    ),
                 )
             })?,
     };
@@ -177,8 +182,10 @@ pub async fn enqueue_workshop_downloads(
         if let Some((_, existing)) = guard.as_ref() {
             if !existing.is_cancelled() {
                 return Err(AppError::InvalidInput(
-                    "A SteamCMD download batch is already running. Cancel it or wait for it to finish."
-                        .to_string(),
+                    tr!(
+                        "Bir SteamCMD indirmesi zaten sürüyor. İptal edin veya bitmesini bekleyin.",
+                        "A SteamCMD download batch is already running. Cancel it or wait for it to finish.",
+                    ),
                 ));
             }
         }
@@ -278,8 +285,10 @@ pub async fn rollback_mod_update(
             .local_mods_dir
             .ok_or_else(|| {
                 AppError::PathNotFound(
-                    "RimWorld local Mods directory is not configured. Please set it in Settings."
-                        .to_string(),
+                    tr!(
+                        "RimWorld yerel Mods klasörü ayarlanmamış. Ayarlar'dan seçin.",
+                        "RimWorld local Mods directory is not configured. Please set it in Settings.",
+                    ),
                 )
             })?,
     };

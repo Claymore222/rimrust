@@ -31,6 +31,10 @@ export interface ModMetadata {
   incompatibleWith: string[];
   warnings: ModParseWarning[];
   downloadedAt: number | null;
+  /** Set on placeholders for active mods that are not installed (never sent by the backend). */
+  isMissing?: boolean;
+  /** The ID a placeholder had in ModsConfig.xml, including a possible `_steam` suffix. */
+  configId?: string;
 }
 
 export interface ScanResult {

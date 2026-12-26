@@ -1,3 +1,4 @@
+use crate::tr;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
@@ -189,14 +190,16 @@ pub fn delete_mod_config_files(
     file_names: &[String],
 ) -> Result<usize, AppError> {
     let canonical_config = std::fs::canonicalize(config_dir).map_err(|_| {
-        AppError::PathNotFound(format!(
+        AppError::PathNotFound(tr!(
+            "RimWorld Config klasörü bulunamadı: {}",
             "RimWorld Config directory not found: {}",
             clean_path_string(config_dir)
         ))
     })?;
 
     if !canonical_config.is_dir() {
-        return Err(AppError::PathNotFound(format!(
+        return Err(AppError::PathNotFound(tr!(
+            "RimWorld Config yolu bir klasör değil: {}",
             "RimWorld Config path is not a directory: {}",
             clean_path_string(config_dir)
         )));
@@ -212,21 +215,24 @@ pub fn delete_mod_config_files(
             || name.contains('\\')
             || name.contains("..")
         {
-            return Err(AppError::InvalidInput(format!(
+            return Err(AppError::InvalidInput(tr!(
+                "Geçersiz config dosya adı '{}': klasör yolu içeremez",
                 "Invalid config filename '{}': path traversal is not allowed",
                 raw_name
             )));
         }
 
         if name.eq_ignore_ascii_case("ModsConfig.xml") || name.eq_ignore_ascii_case("Prefs.xml") {
-            return Err(AppError::InvalidInput(format!(
+            return Err(AppError::InvalidInput(tr!(
+                "'{}' korunan bir RimWorld dosyası, silinemez",
                 "Protected RimWorld file '{}' cannot be deleted",
                 name
             )));
         }
 
         if !is_mod_config_filename(name) {
-            return Err(AppError::InvalidInput(format!(
+            return Err(AppError::InvalidInput(tr!(
+                "Yalnızca Mod_*.xml dosyaları silinebilir ('{}' reddedildi)",
                 "Only Mod_*.xml files may be deleted (rejected '{}')",
                 name
             )));
@@ -241,7 +247,8 @@ pub fn delete_mod_config_files(
         if !canonical_target.is_file()
             || canonical_target.parent() != Some(canonical_config.as_path())
         {
-            return Err(AppError::InvalidInput(format!(
+            return Err(AppError::InvalidInput(tr!(
+                "Güvenlik engeli: '{}' Config klasörünün dışında",
                 "Security guard: '{}' resolves outside Config directory",
                 name
             )));

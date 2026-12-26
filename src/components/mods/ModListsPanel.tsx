@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import {
   DndContext,
   DragOverlay,
@@ -231,6 +232,7 @@ function SortableActiveRow({
 }
 
 export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
+  const t = useT();
   const mods = useModStore((s) => s.mods);
   const modsByUid = useModStore((s) => s.modsByUid);
   const activeUids = useModStore((s) => s.activeUids);
@@ -292,6 +294,9 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
 
   const matchesSharedFilters = useCallback(
     (mod: ModMetadata) => {
+      if (mod.isMissing && (sourceFilter !== "all" || versionFilter !== "all")) {
+        return false;
+      }
       if (sourceFilter !== "all" && mod.source !== sourceFilter) return false;
       if (versionFilter !== "all") {
         const compat = isVersionCompatible(mod.supportedVersions, gameVersion);
@@ -544,14 +549,14 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
           {/* Source Filter */}
           <div
             role="group"
-            aria-label="Kaynak filtresi"
+            aria-label={t("Kaynak filtresi")}
             className="flex items-center gap-0.5"
           >
             {(
               [
-                { id: "all", label: "Tümü" },
-                { id: "official", label: "Resmi" },
-                { id: "local", label: "Yerel" },
+                { id: "all", label: t("Tümü") },
+                { id: "official", label: t("Resmi") },
+                { id: "local", label: t("Yerel") },
                 { id: "workshop", label: "Steam" },
               ] as { id: "all" | ModSource; label: string }[]
             ).map((opt) => (
@@ -575,14 +580,14 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
           {/* Compatibility Filter */}
           <div
             role="group"
-            aria-label="Sürüm uyumluluğu filtresi"
+            aria-label={t("Sürüm uyumluluğu filtresi")}
             className="flex items-center gap-0.5"
           >
             {(
               [
-                { id: "all", label: "Tüm Sürümler" },
-                { id: "compatible", label: "Uyumlu" },
-                { id: "incompatible", label: "Uyumsuz" },
+                { id: "all", label: t("Tüm Sürümler") },
+                { id: "compatible", label: t("Uyumlu") },
+                { id: "incompatible", label: t("Uyumsuz") },
               ] as { id: VersionFilter; label: string }[]
             ).map((opt) => (
               <button
@@ -610,8 +615,8 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                 <button
                   key={c.id}
                   type="button"
-                  title={`Renk filtresi: ${c.label}`}
-                  aria-label={`Renk filtresi: ${c.label}`}
+                  title={t("Renk filtresi: {0}", t(c.label))}
+                  aria-label={t("Renk filtresi: {0}", t(c.label))}
                   onClick={() => setColorFilter(active ? null : c.hex)}
                   style={{ backgroundColor: c.hex }}
                   className={`w-3 h-3 rounded-full transition-all hover:scale-110 ${
@@ -632,7 +637,7 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
             className="flex items-center gap-1 px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 transition-colors"
           >
             <FilterX className="w-3 h-3" />
-            <span>Temizle</span>
+            <span>{t("Temizle")}</span>
           </button>
         )}
       </div>
@@ -661,7 +666,7 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
               <div className="flex items-center justify-between gap-2 px-0.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <h2 className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                    Pasif Modlar
+                    {t("Pasif Modlar")}
                   </h2>
                   {draggingFrom === "active" && (
                     <span
@@ -671,7 +676,7 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                           : "bg-zinc-800/70 text-zinc-400"
                       }`}
                     >
-                      Buraya bırak → Pasif Yap
+                      {t("Buraya bırak → Pasif Yap")}
                     </span>
                   )}
                 </div>
@@ -689,14 +694,14 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                   type="text"
                   value={searchInactive}
                   onChange={(e) => setSearchInactive(e.target.value)}
-                  placeholder="Pasif modlarda ara... (Ctrl+F)"
+                  placeholder={t("Pasif modlarda ara... (Ctrl+F)")}
                   className="w-full h-7 pl-8 pr-6 rounded-md bg-[#0e0e12] border border-zinc-800/70 focus:border-zinc-700 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none"
                 />
                 {searchInactive && (
                   <button
                     type="button"
                     onClick={() => setSearchInactive("")}
-                    aria-label="Aramayı temizle"
+                    aria-label={t("Aramayı temizle")}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -708,13 +713,13 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
             <div
               ref={inactiveScrollRef}
               role="listbox"
-              aria-label="Pasif modlar listesi"
+              aria-label={t("Pasif modlar listesi")}
               aria-multiselectable="true"
               className="flex-1 min-h-0 overflow-y-auto relative"
             >
               {filteredInactiveUids.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center p-6 text-center text-xs text-zinc-500">
-                  <p>Gösterilecek pasif mod yok.</p>
+                  <p>{t("Gösterilecek pasif mod yok.")}</p>
                 </div>
               ) : (
                 <div
@@ -772,8 +777,8 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
               type="button"
               disabled={selectedInactiveUids.length === 0}
               onClick={() => activateUids(selectedInactiveUids)}
-              title={`Seçili modları aktif et (${selectedInactiveUids.length})`}
-              aria-label="Seçili modları aktif et"
+              title={t("Seçili modları aktif et ({0})", selectedInactiveUids.length)}
+              aria-label={t("Seçili modları aktif et")}
               className="w-6 h-6 rounded text-zinc-400 hover:bg-zinc-800 hover:text-emerald-400 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-zinc-400 flex items-center justify-center transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
@@ -783,8 +788,8 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
               type="button"
               disabled={selectedActiveUids.length === 0}
               onClick={() => deactivateUids(selectedActiveUids)}
-              title={`Seçili modları pasif yap (${selectedActiveUids.length})`}
-              aria-label="Seçili modları pasif yap"
+              title={t("Seçili modları pasif yap ({0})", selectedActiveUids.length)}
+              aria-label={t("Seçili modları pasif yap")}
               className="w-6 h-6 rounded text-zinc-400 hover:bg-zinc-800 hover:text-rose-400 disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-zinc-400 flex items-center justify-center transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -801,8 +806,8 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                   singleSelectedActiveIndex - 1,
                 )
               }
-              title="Aktif modu yukarı taşı"
-              aria-label="Aktif modu yukarı taşı"
+              title={t("Aktif modu yukarı taşı")}
+              aria-label={t("Aktif modu yukarı taşı")}
               className="w-6 h-6 rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition-colors"
             >
               <ArrowUp className="w-3.5 h-3.5" />
@@ -820,8 +825,8 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                   singleSelectedActiveIndex + 1,
                 )
               }
-              title="Aktif modu aşağı taşı"
-              aria-label="Aktif modu aşağı taşı"
+              title={t("Aktif modu aşağı taşı")}
+              aria-label={t("Aktif modu aşağı taşı")}
               className="w-6 h-6 rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-25 disabled:hover:bg-transparent flex items-center justify-center transition-colors"
             >
               <ArrowDown className="w-3.5 h-3.5" />
@@ -842,7 +847,7 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
               <div className="flex items-center justify-between gap-2 px-0.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <h2 className="text-[11px] font-semibold text-emerald-400/90 uppercase tracking-wider">
-                    Aktif Modlar
+                    {t("Aktif Modlar")}
                   </h2>
                   {draggingFrom === "inactive" && (
                     <span
@@ -852,7 +857,7 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                           : "bg-zinc-800/70 text-zinc-400"
                       }`}
                     >
-                      Buraya bırak → Aktif Et
+                      {t("Buraya bırak → Aktif Et")}
                     </span>
                   )}
                 </div>
@@ -869,14 +874,14 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                   type="text"
                   value={searchActive}
                   onChange={(e) => setSearchActive(e.target.value)}
-                  placeholder="Aktif modlarda ara..."
+                  placeholder={t("Aktif modlarda ara...")}
                   className="w-full h-7 pl-8 pr-6 rounded-md bg-[#0e0e12] border border-zinc-800/70 focus:border-zinc-700 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none"
                 />
                 {searchActive && (
                   <button
                     type="button"
                     onClick={() => setSearchActive("")}
-                    aria-label="Aramayı temizle"
+                    aria-label={t("Aramayı temizle")}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -892,7 +897,7 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
               <div
                 ref={activeScrollRef}
                 role="listbox"
-                aria-label="Aktif modlar listesi"
+                aria-label={t("Aktif modlar listesi")}
                 aria-multiselectable="true"
                 className="flex-1 min-h-0 overflow-y-auto relative"
               >
@@ -900,8 +905,8 @@ export function ModListsPanel({ inactiveSearchRef }: ModListsPanelProps) {
                   <div className="h-full flex flex-col items-center justify-center p-6 text-center text-xs text-zinc-500">
                     <p>
                       {activeUids.length === 0
-                        ? "Aktif mod yok. Çift tıklayarak veya sürükleyerek ekleyin."
-                        : "Filtreyle eşleşen aktif mod bulunamadı."}
+                        ? t("Aktif mod yok. Çift tıklayarak veya sürükleyerek ekleyin.")
+                        : t("Filtreyle eşleşen aktif mod bulunamadı.")}
                     </p>
                   </div>
                 ) : (

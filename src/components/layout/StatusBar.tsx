@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import {
   AlertCircle,
   BookOpenCheck,
@@ -10,8 +11,12 @@ import { selectIsDirty, useModStore } from "../../store/useModStore";
 import { useSettingsStore } from "../../store/useSettingsStore";
 
 export function StatusBar() {
+  const t = useT();
   const totalCount = useModStore((s) => s.mods.length);
-  const activeCount = useModStore((s) => s.activeUids.length);
+  const listedCount = useModStore((s) => s.activeUids.length);
+  const missingCount = useModStore(
+    (s) => s.activeUids.filter((uid) => s.modsByUid[uid]?.isMissing).length,
+  );
   const isDirty = useModStore(selectIsDirty);
   const isScanning = useModStore((s) => s.isScanning);
   const isSaving = useModStore((s) => s.isSaving);
@@ -25,6 +30,7 @@ export function StatusBar() {
   const communityRulesStatus = useSettingsStore((s) => s.communityRulesStatus);
   const setSettingsOpen = useSettingsStore((s) => s.setSettingsOpen);
 
+  const activeCount = listedCount - missingCount;
   const inactiveCount = Math.max(0, totalCount - activeCount);
 
   return (
@@ -32,30 +38,36 @@ export function StatusBar() {
       {/* Left counters + dirty badge */}
       <div className="flex items-center gap-3 shrink-0">
         <span>
-          Toplam <strong className="text-zinc-300 font-mono">{totalCount}</strong>
+          {t("Toplam")}{" "}<strong className="text-zinc-300 font-mono">{totalCount}</strong>
         </span>
         <span>
-          Aktif{" "}
+          {t("Aktif")}{" "}
           <strong className="text-emerald-400/90 font-mono">{activeCount}</strong>
         </span>
         <span>
-          Pasif <strong className="text-zinc-400 font-mono">{inactiveCount}</strong>
+          {t("Pasif")}{" "}<strong className="text-zinc-400 font-mono">{inactiveCount}</strong>
         </span>
+        {missingCount > 0 && (
+          <span>
+            {t("Eksik")}{" "}
+            <strong className="text-rose-300 font-mono">{missingCount}</strong>
+          </span>
+        )}
 
         {isDirty && (
           <span className="flex items-center gap-1 text-amber-300/90 font-medium">
             <CircleDot className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-            Kaydedilmedi
+            {t("Kaydedilmedi")}
           </span>
         )}
 
         {(isScanning || isSaving || isSorting) && (
           <span className="text-amber-300/90 animate-pulse">
             {isScanning
-              ? "Taranıyor..."
+              ? t("Taranıyor...")
               : isSorting
-                ? "Sıralanıyor..."
-                : "Kaydediliyor..."}
+                ? t("Sıralanıyor...")
+                : t("Kaydediliyor...")}
           </span>
         )}
       </div>
@@ -85,7 +97,7 @@ export function StatusBar() {
             <button
               type="button"
               onClick={clearToast}
-              aria-label="Bildirimi kapat"
+              aria-label={t("Bildirimi kapat")}
               className="ml-1 text-zinc-400 hover:text-zinc-100 shrink-0"
             >
               <X className="w-3 h-3" />
@@ -99,7 +111,7 @@ export function StatusBar() {
         type="button"
         onClick={() => setSettingsOpen(true)}
         className="flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-zinc-800/60 text-zinc-400 hover:text-zinc-200 transition-colors shrink-0"
-        title="Topluluk Sıralama Kurallarını yönetmek için tıklayın"
+        title={t("Topluluk Sıralama Kurallarını yönetmek için tıklayın")}
       >
         <BookOpenCheck
           className={`w-3 h-3 ${
@@ -110,10 +122,10 @@ export function StatusBar() {
         />
         <span>
           {!useCommunityRules
-            ? "Kurallar Kapalı"
+            ? t("Kurallar Kapalı")
             : communityRulesStatus?.loaded
-              ? `Kurallar: ${communityRulesStatus.ruleCount}`
-              : "Kural Yok"}
+              ? t("Kurallar: {0}", communityRulesStatus.ruleCount)
+              : t("Kural Yok")}
         </span>
       </button>
     </footer>

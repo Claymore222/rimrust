@@ -1,3 +1,4 @@
+import { useT, type MessageKey } from "../../i18n";
 import {
   AlertCircle,
   Ban,
@@ -15,7 +16,7 @@ import type { DownloadItemStatus } from "../../types/steamcmd";
 
 const STATUS_META: Record<
   DownloadItemStatus,
-  { label: string; badgeClass: string }
+  { label: MessageKey; badgeClass: string }
 > = {
   queued: {
     label: "Sırada",
@@ -38,7 +39,7 @@ const STATUS_META: Record<
     badgeClass: "bg-rose-500/15 text-rose-300",
   },
   cancelled: {
-    label: "İptal",
+    label: "İptal Edildi",
     badgeClass: "bg-zinc-800/80 text-zinc-400",
   },
 };
@@ -65,6 +66,7 @@ function StatusIcon({ status }: { status: DownloadItemStatus }) {
 }
 
 export function DownloadQueuePanel() {
+  const t = useT();
   const jobs = useDownloadStore((s) => s.jobs);
   const jobOrder = useDownloadStore((s) => s.jobOrder);
   const logs = useDownloadStore((s) => s.logs);
@@ -107,10 +109,10 @@ export function DownloadQueuePanel() {
           <div className="px-3.5 py-1.5 bg-[#111116] border-b border-zinc-800/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs">
               <Download className="w-3.5 h-3.5 text-zinc-400" />
-              <span className="font-medium text-zinc-200">İndirme Kuyruğu</span>
+              <span className="font-medium text-zinc-200">{t("İndirme Kuyruğu")}</span>
               <span className="text-[11px] font-mono text-zinc-500">
                 {activeJobsCount > 0
-                  ? `${activeJobsCount} aktif / ${orderedJobs.length}`
+                  ? t("{0} aktif / {1}", activeJobsCount, orderedJobs.length)
                   : orderedJobs.length}
               </span>
             </div>
@@ -123,7 +125,7 @@ export function DownloadQueuePanel() {
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 transition-colors"
                 >
                   <Ban className="w-3 h-3" />
-                  <span>İptal Et</span>
+                  <span>{t("İptal Et")}</span>
                 </button>
               )}
 
@@ -134,7 +136,7 @@ export function DownloadQueuePanel() {
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70 transition-colors"
                 >
                   <Eraser className="w-3 h-3" />
-                  <span>Tamamlananları Temizle</span>
+                  <span>{t("Tamamlananları Temizle")}</span>
                 </button>
               )}
             </div>
@@ -175,7 +177,7 @@ export function DownloadQueuePanel() {
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${meta.badgeClass}`}
                       >
-                        {meta.label}
+                        {t(meta.label)}
                       </span>
                     </div>
                   </div>
@@ -217,9 +219,9 @@ export function DownloadQueuePanel() {
           <div className="px-3.5 py-1 bg-[#111116] border-b border-zinc-800/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-300">
               <Terminal className="w-3.5 h-3.5 text-zinc-400" />
-              <span>SteamCMD Konsolu</span>
+              <span>{t("SteamCMD Konsolu")}</span>
               <span className="text-[10px] font-mono text-zinc-500">
-                ({logs.length} satır)
+                {t("({0} satır)", logs.length)}
               </span>
             </div>
 
@@ -230,14 +232,14 @@ export function DownloadQueuePanel() {
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 disabled:opacity-40 transition-colors"
             >
               <Trash2 className="w-3 h-3" />
-              <span>Temizle</span>
+              <span>{t("Temizle")}</span>
             </button>
           </div>
 
           <div className="h-32 overflow-y-auto px-3.5 py-1.5 font-mono text-[11px] leading-relaxed select-text">
             {logs.length === 0 ? (
               <div className="text-zinc-600 italic">
-                SteamCMD çıktısı burada canlı olarak görüntülenecek...
+                {t("SteamCMD çıktısı burada canlı olarak görüntülenecek...")}
               </div>
             ) : (
               logs.map((entry) => (

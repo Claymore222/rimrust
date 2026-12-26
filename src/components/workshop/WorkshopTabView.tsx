@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import { ArrowRight, Globe, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import * as tauriApi from "../../services/tauriApi";
@@ -9,6 +10,7 @@ import { WorkshopCatalogView } from "./WorkshopCatalogView";
 import { WorkshopToolbar } from "./WorkshopToolbar";
 
 export function WorkshopTabView() {
+  const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const rafIdRef = useRef<number | null>(null);
@@ -220,8 +222,8 @@ export function WorkshopTabView() {
             <Globe className="w-7 h-7 text-zinc-700" />
             <p className="text-xs text-zinc-500">
               {anyModalOpen
-                ? "Pencere kapatıldığında Steam Workshop görünümü devam edecek."
-                : "Steam Workshop yükleniyor..."}
+                ? t("Pencere kapatıldığında Steam Workshop görünümü devam edecek.")
+                : t("Steam Workshop yükleniyor...")}
             </p>
           </div>
         </div>
@@ -233,11 +235,10 @@ export function WorkshopTabView() {
           <div className="flex items-center gap-2 min-w-0 text-zinc-300">
             <Loader2 className="w-3.5 h-3.5 text-sky-400 animate-spin shrink-0" />
             <span className="truncate">
-              İndiriliyor:{" "}
+              {t("İndiriliyor:")}{" "}
               <strong className="font-mono text-zinc-100">
                 {doneDownloadsCount} / {jobOrder.length}
-              </strong>{" "}
-              tamamlandı
+              </strong>{" "}{t("tamamlandı")}
             </span>
           </div>
 
@@ -246,7 +247,7 @@ export function WorkshopTabView() {
             onClick={() => setActiveTab("downloads")}
             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-medium text-sky-300 hover:text-sky-200 hover:bg-sky-500/12 transition-colors shrink-0"
           >
-            <span>İndirmeler &amp; Konsolu Gör</span>
+            <span>{t("İndirmeler & Konsolu Gör")}</span>
             <ArrowRight className="w-3 h-3" />
           </button>
         </div>

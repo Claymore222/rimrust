@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -5,6 +6,7 @@ use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 
+use crate::core::mods_config::STEAM_ID_SUFFIX;
 use crate::core::{history, launcher, log_analyzer, mod_configs, paths, profiles, todds};
 use crate::error::AppError;
 use crate::models::{
@@ -63,12 +65,16 @@ pub fn import_mod_list(
 ) -> Result<ImportModListResult, AppError> {
     let trimmed = file_path.trim();
     if trimmed.is_empty() {
-        return Err(AppError::InvalidInput("Import file path is empty".to_string()));
+        return Err(AppError::InvalidInput(tr!(
+            "İçe aktarılacak dosya yolu boş",
+            "Import file path is empty",
+        )));
     }
 
     let path = Path::new(trimmed);
     if !path.is_file() {
-        return Err(AppError::PathNotFound(format!(
+        return Err(AppError::PathNotFound(tr!(
+            "İçe aktarılacak dosya bulunamadı: {}",
             "Import file not found: {}",
             trimmed
         )));
@@ -99,12 +105,16 @@ pub fn import_mod_list_from_save(
 ) -> Result<ImportModListResult, AppError> {
     let trimmed = file_path.trim();
     if trimmed.is_empty() {
-        return Err(AppError::InvalidInput("Save file path is empty".to_string()));
+        return Err(AppError::InvalidInput(tr!(
+            "Kayıt dosyası yolu boş",
+            "Save file path is empty",
+        )));
     }
 
     let path = Path::new(trimmed);
     if !path.is_file() {
-        return Err(AppError::PathNotFound(format!(
+        return Err(AppError::PathNotFound(tr!(
+            "Kayıt dosyası bulunamadı: {}",
             "Save file not found: {}",
             trimmed
         )));
@@ -163,7 +173,10 @@ pub fn export_mod_list_xml(
 ) -> Result<(), AppError> {
     let trimmed = file_path.trim();
     if trimmed.is_empty() {
-        return Err(AppError::InvalidInput("Export file path is empty".to_string()));
+        return Err(AppError::InvalidInput(tr!(
+            "Dışa aktarılacak dosya yolu boş",
+            "Export file path is empty",
+        )));
     }
 
     let (version, known_expansions) = {
@@ -290,8 +303,10 @@ fn resolve_config_dir_from_state(state: &State<'_, AppState>) -> Result<PathBuf,
         .or_else(|| paths::detect_paths().paths.config_dir)
         .ok_or_else(|| {
             AppError::PathNotFound(
-                "RimWorld Config directory is not configured and could not be auto-detected"
-                    .to_string(),
+                tr!(
+                    "RimWorld Config klasörü ayarlanmamış ve otomatik bulunamadı",
+                    "RimWorld Config directory is not configured and could not be auto-detected",
+                ),
             )
         })?;
 
@@ -347,7 +362,10 @@ fn spawn_todds_job(
     let status = todds::check_status(&app)?;
     if !status.installed {
         return Err(AppError::PathNotFound(
-            "todds is not installed. Please set up todds first.".to_string(),
+            tr!(
+                "todds kurulu değil. Önce todds'u kurun.",
+                "todds is not installed. Please set up todds first.",
+            ),
         ));
     }
 
@@ -371,8 +389,14 @@ fn spawn_todds_job(
             if m.source == ModSource::Official {
                 continue;
             }
-            if only_active && !active_set.contains(&m.package_id.to_lowercase()) {
-                continue;
+            if only_active {
+                let pkg = m.package_id.to_lowercase();
+                let is_active = active_set.contains(&pkg)
+                    || (m.source == ModSource::Workshop
+                        && active_set.contains(&format!("{}{}", pkg, STEAM_ID_SUFFIX)));
+                if !is_active {
+                    continue;
+                }
             }
             let pb = PathBuf::from(&m.path);
             if pb.is_dir() && seen_paths.insert(m.uid.clone()) {
@@ -384,7 +408,10 @@ fn spawn_todds_job(
 
     if target_dirs.is_empty() {
         return Err(AppError::InvalidInput(
-            "Seçilen kapsamda işlenecek geçerli mod klasörü bulunamadı.".to_string(),
+            tr!(
+                "Seçilen kapsamda işlenecek geçerli mod klasörü bulunamadı.",
+                "No valid mod folders to process in the chosen scope.",
+            ),
         ));
     }
 
@@ -399,8 +426,10 @@ fn spawn_todds_job(
         if let Some((_, existing)) = guard.as_ref() {
             if !existing.is_cancelled() {
                 return Err(AppError::InvalidInput(
-                    "Bir todds doku işlemi zaten çalışıyor. İptal edin veya bitmesini bekleyin."
-                        .to_string(),
+                    tr!(
+                        "Bir todds doku işlemi zaten çalışıyor. İptal edin veya bitmesini bekleyin.",
+                        "A todds job is already running. Cancel it or wait for it to finish.",
+                    ),
                 ));
             }
         }
@@ -418,7 +447,7 @@ fn spawn_todds_job(
                 ToddsProgressEvent {
                     running: false,
                     mode: mode_clone,
-                    message: format!("todds hatası: {}", err),
+                    message: tr!("todds hatası: {}", "todds error: {}", err),
                     level: "error".to_string(),
                     done: true,
                     success: false,

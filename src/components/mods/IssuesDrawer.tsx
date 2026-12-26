@@ -1,3 +1,4 @@
+import { useT, type MessageKey } from "../../i18n";
 import {
   AlertCircle,
   AlertTriangle,
@@ -12,7 +13,8 @@ import { useModStore } from "../../store/useModStore";
 import type { IssueKind, ModIssue } from "../../types/validation";
 import { extractWorkshopIdFromUrl, normalizePkgId } from "../../utils/modUtils";
 
-const ISSUE_KIND_LABELS: Record<IssueKind, string> = {
+const ISSUE_KIND_LABELS: Record<IssueKind, MessageKey> = {
+  missingMod: "Kurulu Değil",
   missingDependency: "Eksik Bağımlılık",
   incompatibleMod: "Uyumsuz Mod",
   versionMismatch: "Sürüm Uyumsuz",
@@ -29,6 +31,7 @@ interface DownloadableDepInfo {
 }
 
 export function IssuesDrawer() {
+  const t = useT();
   const isOpen = useModStore((s) => s.isIssuesDrawerOpen);
   const setOpen = useModStore((s) => s.setIssuesDrawerOpen);
   const issues = useModStore((s) => s.issues);
@@ -38,6 +41,7 @@ export function IssuesDrawer() {
   const activeUids = useModStore((s) => s.activeUids);
   const focusModByPackageId = useModStore((s) => s.focusModByPackageId);
   const activateByPackageId = useModStore((s) => s.activateByPackageId);
+  const deactivateUids = useModStore((s) => s.deactivateUids);
 
   const enqueueDownloads = useDownloadStore((s) => s.enqueueDownloads);
   const setActiveTab = useDownloadStore((s) => s.setActiveTab);
@@ -48,14 +52,27 @@ export function IssuesDrawer() {
     const set = new Set<string>();
     for (const uid of activeUids) {
       const m = modsByUid[uid];
-      if (m) set.add(normalizePkgId(m.packageId));
+      if (m && !m.isMissing) set.add(normalizePkgId(m.packageId));
     }
     return set;
   }, [activeUids, modsByUid]);
 
+  const missingUids = useMemo(
+    () => activeUids.filter((uid) => modsByUid[uid]?.isMissing),
+    [activeUids, modsByUid],
+  );
+
   // Resolve Workshop ID for a missing dependency issue by inspecting the requiring mod's About.xml dependencies
   const findDownloadableDep = useMemo(() => {
     return (issue: ModIssue): DownloadableDepInfo | null => {
+      if (issue.kind === "missingMod") {
+        const mod = missingUids
+          .map((uid) => modsByUid[uid])
+          .find((m) => m.packageId === normalizePkgId(issue.packageId));
+        return mod?.publishedFileId
+          ? { workshopId: mod.publishedFileId, title: mod.name }
+          : null;
+      }
       if (issue.kind !== "missingDependency" || !issue.relatedPackageId) {
         return null;
       }
@@ -83,7 +100,7 @@ export function IssuesDrawer() {
       }
       return null;
     };
-  }, [modsByPackageId]);
+  }, [missingUids, modsByUid, modsByPackageId]);
 
   const allDownloadableMissing = useMemo(() => {
     const map = new Map<string, string>();
@@ -140,14 +157,14 @@ export function IssuesDrawer() {
 
   return (
     <section
-      aria-label="Doğrulama sorunları paneli"
+      aria-label={t("Doğrulama sorunları paneli")}
       className="h-52 shrink-0 bg-[#131318] border-t border-zinc-800/80 flex flex-col overflow-hidden"
     >
       {/* Header */}
       <div className="h-9 shrink-0 px-3.5 bg-[#131318] border-b border-zinc-800/70 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <h3 className="text-xs font-semibold text-zinc-200 shrink-0">
-            Doğrulama &amp; Sıralama Sorunları
+            {t("Doğrulama & Sıralama Sorunları")}
           </h3>
 
           <div className="flex items-center gap-0.5 text-[11px]">
@@ -160,7 +177,7 @@ export function IssuesDrawer() {
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              Tümü ({errorCount + warningCount})
+              {t("Tümü ({0})", errorCount + warningCount)}
             </button>
             <button
               type="button"
@@ -171,7 +188,7 @@ export function IssuesDrawer() {
                   : "text-zinc-400 hover:text-rose-300"
               }`}
             >
-              Hatalar ({errorCount})
+              {t("Hatalar ({0})", errorCount)}
             </button>
             <button
               type="button"
@@ -182,12 +199,23 @@ export function IssuesDrawer() {
                   : "text-zinc-400 hover:text-amber-300"
               }`}
             >
-              Uyarılar ({warningCount})
+              {t("Uyarılar ({0})", warningCount)}
             </button>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {missingUids.length > 0 && (
+            <button
+              type="button"
+              onClick={() => deactivateUids(missingUids)}
+              title={t("Kurulu olmayan modları aktif listeden çıkar")}
+              className="px-2.5 py-1 rounded text-[11px] font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
+            >
+              {t("Kurulu Olmayanları Çıkar ({0})", missingUids.length)}
+            </button>
+          )}
+
           {allDownloadableMissing.size >= 2 && (
             <button
               type="button"
@@ -196,7 +224,7 @@ export function IssuesDrawer() {
             >
               <Download className="w-3 h-3" />
               <span>
-                Tüm Eksik Bağımlılıkları İndir ({allDownloadableMissing.size})
+                {t("Tüm Eksikleri İndir ({0})", allDownloadableMissing.size)}
               </span>
             </button>
           )}
@@ -204,7 +232,7 @@ export function IssuesDrawer() {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            aria-label="Sorunlar panelini kapat"
+            aria-label={t("Sorunlar panelini kapat")}
             className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors"
           >
             <X className="w-4 h-4" />
@@ -218,14 +246,18 @@ export function IssuesDrawer() {
         (!showSortWarnings || sortWarnings.length === 0) ? (
           <div className="h-full flex flex-col items-center justify-center gap-1.5 text-zinc-500 text-xs">
             <CheckCircle2 className="w-6 h-6 text-emerald-500/80" />
-            <span>Aktif mod listesinde bu kategoride sorun bulunmadı.</span>
+            <span>{t("Aktif mod listesinde bu kategoride sorun bulunmadı.")}</span>
           </div>
         ) : (
           <>
             {filteredIssues.map((issue, idx) => {
               const modPkg = normalizePkgId(issue.packageId);
               const modName =
-                modsByPackageId[modPkg]?.[0]?.name ?? issue.packageId;
+                modsByPackageId[modPkg]?.[0]?.name ??
+                missingUids
+                  .map((uid) => modsByUid[uid])
+                  .find((m) => m.packageId === modPkg)?.name ??
+                issue.packageId;
 
               const relatedPkg = issue.relatedPackageId
                 ? normalizePkgId(issue.relatedPackageId)
@@ -260,7 +292,7 @@ export function IssuesDrawer() {
                           : "bg-amber-500/15 text-amber-300"
                       }`}
                     >
-                      {ISSUE_KIND_LABELS[issue.kind] ?? issue.kind}
+                      {t(ISSUE_KIND_LABELS[issue.kind])}
                     </span>
 
                     <span className="font-medium text-zinc-200 shrink-0 max-w-[200px] truncate">
@@ -283,7 +315,7 @@ export function IssuesDrawer() {
                         className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-[11px] transition-colors"
                       >
                         <PlusCircle className="w-3 h-3" />
-                        <span>Aktif Et</span>
+                        <span>{t("Aktif Et")}</span>
                       </button>
                     )}
 
@@ -294,11 +326,11 @@ export function IssuesDrawer() {
                           e.stopPropagation();
                           void handleDownloadSingle(downloadableDep);
                         }}
-                        title={`SteamCMD ile indir (#${downloadableDep.workshopId})`}
+                        title={t("SteamCMD ile indir (#{0})", downloadableDep.workshopId)}
                         className="flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-medium text-[11px] transition-colors"
                       >
                         <Download className="w-3 h-3" />
-                        <span>İndir (SteamCMD)</span>
+                        <span>{t("İndir (SteamCMD)")}</span>
                       </button>
                     )}
                   </div>
@@ -314,7 +346,7 @@ export function IssuesDrawer() {
                 >
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300 shrink-0">
-                    Sıralama Uyarısı
+                    {t("Sıralama Uyarısı")}
                   </span>
                   <span className="text-zinc-300 truncate">{warning}</span>
                 </div>

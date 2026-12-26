@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 
 use petgraph::algo::tarjan_scc;
@@ -44,12 +45,6 @@ pub fn validate_active_mods(
     game_version: &str,
 ) -> Vec<ModIssue> {
     let active_ordered = normalize_active_ids(active_ids);
-    let active_pos: HashMap<String, usize> = active_ordered
-        .iter()
-        .enumerate()
-        .map(|(idx, id)| (id.clone(), idx))
-        .collect();
-
     let mut mods_by_pkg: HashMap<String, Vec<&ModMetadata>> = HashMap::new();
     for m in mods {
         mods_by_pkg
@@ -57,6 +52,14 @@ pub fn validate_active_mods(
             .or_default()
             .push(m);
     }
+
+    // Only installed mods: a listed but missing mod satisfies nothing and conflicts with nothing
+    let active_pos: HashMap<String, usize> = active_ordered
+        .iter()
+        .enumerate()
+        .filter(|(_, id)| mods_by_pkg.contains_key(*id))
+        .map(|(idx, id)| (id.clone(), idx))
+        .collect();
 
     let target_major_minor = if game_version.trim().is_empty() {
         None
@@ -79,8 +82,10 @@ pub fn validate_active_mods(
                 severity: IssueSeverity::Error,
                 package_id: HARMONY_ID.to_string(),
                 related_package_id: Some(CORE_ID.to_string()),
-                message: "Harmony (brrainz.harmony) must load before Core (ludeon.rimworld)."
-                    .to_string(),
+                message: tr!(
+                    "Harmony (brrainz.harmony), Core'dan (ludeon.rimworld) önce yüklenmeli.",
+                    "Harmony (brrainz.harmony) must load before Core (ludeon.rimworld).",
+                ),
             });
         }
     }
@@ -97,7 +102,8 @@ pub fn validate_active_mods(
                         severity: IssueSeverity::Error,
                         package_id: dlc_id.to_string(),
                         related_package_id: Some(CORE_ID.to_string()),
-                        message: format!(
+                        message: tr!(
+                            "Resmi DLC '{}' ({}), Core'dan (ludeon.rimworld) sonra yüklenmeli.",
                             "Official expansion '{}' ({}) must load after Core (ludeon.rimworld).",
                             dlc_name, dlc_id
                         ),
@@ -116,7 +122,19 @@ pub fn validate_active_mods(
     }
 
     for (pos_a, pkg_id) in active_ordered.iter().enumerate() {
+        // Active in ModsConfig.xml but not installed
         let Some(entries) = mods_by_pkg.get(pkg_id) else {
+            issues.push(ModIssue {
+                kind: IssueKind::MissingMod,
+                severity: IssueSeverity::Error,
+                package_id: pkg_id.clone(),
+                related_package_id: None,
+                message: tr!(
+                    "'{}' aktif ama kurulu değil.",
+                    "'{}' is active but not installed.",
+                    pkg_id
+                ),
+            });
             continue;
         };
 
@@ -130,7 +148,8 @@ pub fn validate_active_mods(
                 severity: IssueSeverity::Warning,
                 package_id: pkg_id.clone(),
                 related_package_id: None,
-                message: format!(
+                message: tr!(
+                    "'{}' ({}) {} ayrı yerde kurulu ({}).",
                     "'{}' ({}) is installed in {} locations ({}).",
                     meta.name,
                     pkg_id,
@@ -153,7 +172,8 @@ pub fn validate_active_mods(
                         severity: IssueSeverity::Warning,
                         package_id: pkg_id.clone(),
                         related_package_id: None,
-                        message: format!(
+                        message: tr!(
+                            "'{}' [{}] sürümlerini destekliyor, oyun sürümü ise {}.",
                             "'{}' supports [{}], which does not match game version {}.",
                             meta.name,
                             meta.supported_versions.join(", "),
@@ -182,7 +202,8 @@ pub fn validate_active_mods(
                         .display_name
                         .as_deref()
                         .unwrap_or_else(|| mod_display_name(&dep_id, &mods_by_pkg));
-                    let message = format!(
+                    let message = tr!(
+                        "'{}', bağımlı olduğu '{}' modundan sonra yüklenmeli.",
                         "'{}' depends on '{}' and must load after it.",
                         meta.name, dep_name
                     );
@@ -205,7 +226,8 @@ pub fn validate_active_mods(
                     severity: IssueSeverity::Error,
                     package_id: pkg_id.clone(),
                     related_package_id: Some(dep_id.clone()),
-                    message: format!(
+                    message: tr!(
+                        "'{}' için gereken '{}' ({}) eksik.",
                         "'{}' requires missing dependency '{}' ({}).",
                         meta.name, dep_name, dep_id
                     ),
@@ -227,7 +249,8 @@ pub fn validate_active_mods(
                 };
                 if seen_incompat_pairs.insert(pair) {
                     let other_name = mod_display_name(&incompat_id, &mods_by_pkg);
-                    let message = format!(
+                    let message = tr!(
+                        "'{}', aktif olan '{}' ile uyumsuz.",
                         "'{}' is incompatible with active mod '{}'.",
                         meta.name, other_name
                     );
@@ -260,7 +283,8 @@ pub fn validate_active_mods(
                         && seen_order_pairs.insert((other_id.clone(), pkg_id.clone()))
                     {
                         let other_name = mod_display_name(&other_id, &mods_by_pkg);
-                        let message = format!(
+                        let message = tr!(
+                            "'{}', '{}' modundan sonra yüklenmeli.",
                             "'{}' should load after '{}'.",
                             meta.name, other_name
                         );
@@ -294,7 +318,8 @@ pub fn validate_active_mods(
                         && seen_order_pairs.insert((pkg_id.clone(), other_id.clone()))
                     {
                         let other_name = mod_display_name(&other_id, &mods_by_pkg);
-                        let message = format!(
+                        let message = tr!(
+                            "'{}', '{}' modundan önce yüklenmeli.",
                             "'{}' should load before '{}'.",
                             meta.name, other_name
                         );
@@ -324,7 +349,8 @@ pub fn validate_active_mods(
                 severity: IssueSeverity::Warning,
                 package_id: first,
                 related_package_id: second,
-                message: format!(
+                message: tr!(
+                    "Şu modların sıralama kuralları birbiriyle döngü oluşturuyor: {}.",
                     "Circular load order constraint detected among: {}.",
                     cycle_ids.join(" <-> ")
                 ),
@@ -396,6 +422,50 @@ mod tests {
             .collect();
         assert_eq!(incompat_issues.len(), 1);
         assert_eq!(incompat_issues[0].severity, IssueSeverity::Error);
+    }
+
+    #[test]
+    fn test_uninstalled_active_mod_only_counts_as_missing() {
+        let mut mod_a = make_mod("test.moda", "Mod A", ModSource::Local, "/local/a");
+        mod_a.dependencies.push(ModDependency {
+            package_id: "test.lib".to_string(),
+            display_name: None,
+            steam_workshop_url: None,
+            download_url: None,
+        });
+
+        mod_a.incompatible_with.push("test.gone".to_string());
+        mod_a.load_before.push("test.gone".to_string());
+
+        // test.lib and test.gone are listed as active, but they are not on disk
+        let issues = validate_active_mods(
+            &[
+                "test.lib".to_string(),
+                "test.gone".to_string(),
+                "test.moda".to_string(),
+            ],
+            &[mod_a],
+            "1.5.4104",
+        );
+
+        assert!(issues.iter().any(|i| {
+            i.kind == IssueKind::MissingMod
+                && i.severity == IssueSeverity::Error
+                && i.package_id == "test.lib"
+        }));
+        assert!(issues.iter().any(|i| {
+            i.kind == IssueKind::MissingDependency
+                && i.package_id == "test.moda"
+                && i.related_package_id.as_deref() == Some("test.lib")
+        }));
+        let about_gone: Vec<_> = issues
+            .iter()
+            .filter(|i| {
+                i.package_id == "test.gone" || i.related_package_id.as_deref() == Some("test.gone")
+            })
+            .map(|i| i.kind)
+            .collect();
+        assert_eq!(about_gone, [IssueKind::MissingMod]);
     }
 
     #[test]

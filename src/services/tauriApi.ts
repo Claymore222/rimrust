@@ -1,3 +1,4 @@
+import { t, type Language } from "../i18n";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -72,7 +73,7 @@ export function formatError(err: unknown): string {
     }
     return err;
   }
-  return "Beklenmeyen bir hata oluştu.";
+  return t("Beklenmeyen bir hata oluştu.");
 }
 
 export function getPreviewImageUrl(
@@ -99,6 +100,11 @@ export async function inspectGameDir(gameDir: string): Promise<DetectedPaths> {
 
 export async function checkPathsExist(paths: AppPaths): Promise<PathExistence> {
   return invoke<PathExistence>("check_paths_exist", { paths });
+}
+
+/** Sets the language of the messages that the backend creates. */
+export async function setLanguage(language: Language): Promise<void> {
+  return await invoke<void>("set_language", { language });
 }
 
 export async function scanMods(paths: AppPaths): Promise<ScanResult> {
@@ -385,10 +391,10 @@ export async function analyzePlayerLog(
 
 export async function pickXmlFile(): Promise<string | null> {
   const result = await open({
-    title: "RimPy / RimSort / ModsConfig XML Seç",
+    title: t("RimPy / RimSort / ModsConfig XML Seç"),
     multiple: false,
     directory: false,
-    filters: [{ name: "XML Mod Listesi", extensions: ["xml"] }],
+    filters: [{ name: t("XML Mod Listesi"), extensions: ["xml"] }],
   });
   return typeof result === "string" ? result : null;
 }
@@ -397,19 +403,19 @@ export async function saveXmlFile(
   defaultName = "RimRust_ModList.xml",
 ): Promise<string | null> {
   const result = await save({
-    title: "Mod Listesini XML Olarak Kaydet",
+    title: t("Mod Listesini XML Olarak Kaydet"),
     defaultPath: defaultName,
-    filters: [{ name: "XML Mod Listesi", extensions: ["xml"] }],
+    filters: [{ name: t("XML Mod Listesi"), extensions: ["xml"] }],
   });
   return typeof result === "string" ? result : null;
 }
 
 export async function pickLogFile(): Promise<string | null> {
   const result = await open({
-    title: "Player.log Dosyası Seç",
+    title: t("Player.log Dosyası Seç"),
     multiple: false,
     directory: false,
-    filters: [{ name: "Log Dosyaları", extensions: ["log", "txt"] }],
+    filters: [{ name: t("Log Dosyaları"), extensions: ["log", "txt"] }],
   });
   return typeof result === "string" ? result : null;
 }
@@ -421,7 +427,7 @@ export async function pickSteamCmdFile(
     typeof navigator !== "undefined" &&
     navigator.userAgent.includes("Windows");
   const result = await open({
-    title: "Mevcut SteamCMD Çalıştırılabilir Dosyasını Seç",
+    title: t("Mevcut SteamCMD Çalıştırılabilir Dosyasını Seç"),
     multiple: false,
     directory: false,
     defaultPath: defaultPath ?? undefined,
@@ -442,7 +448,7 @@ export async function pickSaveFile(
   defaultDir?: string | null,
 ): Promise<string | null> {
   const result = await open({
-    title: "RimWorld Save (.rws) Seç",
+    title: t("RimWorld Save (.rws) Seç"),
     multiple: false,
     directory: false,
     defaultPath: defaultDir ?? undefined,
@@ -575,7 +581,7 @@ export async function downloadAndInstallAppUpdate(
   if (!pendingUpdateHandle) {
     const update = await check();
     if (!update) {
-      throw new Error("İndirilebilir yeni bir güncelleme bulunamadı.");
+      throw new Error(t("İndirilebilir yeni bir güncelleme bulunamadı."));
     }
     pendingUpdateHandle = update;
   }

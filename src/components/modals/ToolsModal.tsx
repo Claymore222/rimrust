@@ -1,3 +1,5 @@
+import { useT } from "../../i18n";
+import { RichText } from "../../i18n/RichText";
 import {
   AlertCircle,
   Ban,
@@ -46,6 +48,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function ToolsModal() {
+  const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const consoleEndRef = useRef<HTMLDivElement>(null);
 
@@ -96,13 +99,13 @@ export function ToolsModal() {
     } catch (err) {
       showToast(
         "error",
-        `Config dosyaları taranamadı: ${tauriApi.formatError(err)}`,
+        t("Config dosyaları taranamadı: {0}", tauriApi.formatError(err)),
         5000,
       );
     } finally {
       setIsScanningConfigs(false);
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   // Open/close native <dialog> and initialize tabs/data
   useEffect(() => {
@@ -227,11 +230,11 @@ export function ToolsModal() {
     try {
       const status = await tauriApi.setupTodds();
       setToddsStatus(status);
-      showToast("success", "todds başarıyla kuruldu.", 3000);
+      showToast("success", t("todds başarıyla kuruldu."), 3000);
     } catch (err) {
       showToast(
         "error",
-        `todds kurulamadı: ${tauriApi.formatError(err)}`,
+        t("todds kurulamadı: {0}", tauriApi.formatError(err)),
         5500,
       );
     } finally {
@@ -251,7 +254,7 @@ export function ToolsModal() {
       setToddsResultState("error");
       showToast(
         "error",
-        `todds başlatılamadı: ${tauriApi.formatError(err)}`,
+        t("todds başlatılamadı: {0}", tauriApi.formatError(err)),
         5500,
       );
     }
@@ -269,7 +272,7 @@ export function ToolsModal() {
       setToddsResultState("error");
       showToast(
         "error",
-        `DDS temizleme başlatılamadı: ${tauriApi.formatError(err)}`,
+        t("DDS temizleme başlatılamadı: {0}", tauriApi.formatError(err)),
         5500,
       );
     }
@@ -278,9 +281,9 @@ export function ToolsModal() {
   const handleCancelTodds = async () => {
     try {
       await tauriApi.cancelTodds();
-      showToast("info", "todds işlemi iptal edildi.", 2600);
+      showToast("info", t("todds işlemi iptal edildi."), 2600);
     } catch (err) {
-      showToast("error", `İptal edilemedi: ${tauriApi.formatError(err)}`);
+      showToast("error", t("İptal edilemedi: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -351,13 +354,13 @@ export function ToolsModal() {
     try {
       const names = Array.from(selectedFiles);
       const deletedCount = await tauriApi.deleteModConfigs(names);
-      showToast("success", `${deletedCount} config dosyası silindi.`, 3000);
+      showToast("success", t("{0} config dosyası silindi.", deletedCount), 3000);
       setConfirmDelete(false);
       await loadConfigs();
     } catch (err) {
       showToast(
         "error",
-        `Config dosyaları silinemedi: ${tauriApi.formatError(err)}`,
+        t("Config dosyaları silinemedi: {0}", tauriApi.formatError(err)),
         5000,
       );
     } finally {
@@ -369,7 +372,7 @@ export function ToolsModal() {
     try {
       await tauriApi.revealFolderItem(path);
     } catch (err) {
-      showToast("error", `Dosya açılamadı: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Dosya açılamadı: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -389,11 +392,10 @@ export function ToolsModal() {
               id="tools-modal-title"
               className="text-sm font-semibold text-zinc-100"
             >
-              RimRust Bakım &amp; Performans Araçları
+              {t("RimRust Bakım & Performans Araçları")}
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
-              DDS doku optimizasyonu ile açılışı hızlandırın veya artık mod ayar
-              dosyalarını temizleyin.
+              {t("DDS doku optimizasyonu ile açılışı hızlandırın veya artık mod ayar dosyalarını temizleyin.")}
             </p>
           </div>
         </div>
@@ -401,7 +403,7 @@ export function ToolsModal() {
         <button
           type="button"
           onClick={closeTools}
-          aria-label="Araçları kapat"
+          aria-label={t("Araçları kapat")}
           className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
         >
           <X className="w-4 h-4" />
@@ -420,7 +422,7 @@ export function ToolsModal() {
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>DDS Doku Optimizasyonu (todds)</span>
+          <span>{t("DDS Doku Optimizasyonu (todds)")}</span>
           {isToddsRunning && (
             <Loader2 className="w-3 h-3 text-sky-400 animate-spin" />
           )}
@@ -436,7 +438,7 @@ export function ToolsModal() {
           }`}
         >
           <FileCog className="w-3.5 h-3.5" />
-          <span>Artık Config Temizleyici (Mod_*.xml)</span>
+          <span>{t("Artık Config Temizleyici (Mod_*.xml)")}</span>
           {configStats.orphanCount > 0 && (
             <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px]">
               {configStats.orphanCount}
@@ -452,15 +454,18 @@ export function ToolsModal() {
           <div className="rounded-lg bg-[#111116] border border-zinc-800/80 px-3.5 py-2.5 text-xs text-zinc-400 leading-relaxed flex items-start gap-2.5 shrink-0">
             <Info className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
             <p>
-              RimWorld her açılışta PNG mod dokularını CPU&apos;da sıkıştırır.{" "}
-              <code className="font-mono text-zinc-300">todds</code> ile
-              dokuları bir kez{" "}
-              <code className="font-mono text-zinc-300">.dds</code> formatına
-              çevirerek (
-              <strong className="text-zinc-200 font-medium">
-                Graphics Settings+
-              </strong>{" "}
-              modu ile birlikte) oyun açılışını %50–70 hızlandırabilirsin.
+              <RichText
+                text={t(
+                  "RimWorld her açılışta PNG mod dokularını CPU'da sıkıştırır. {0} ile dokuları bir kez {1} formatına çevirerek ({2} modu ile birlikte) oyun açılışını %50–70 hızlandırabilirsin.",
+                )}
+                parts={[
+                  <code className="font-mono text-zinc-300">todds</code>,
+                  <code className="font-mono text-zinc-300">.dds</code>,
+                  <strong className="text-zinc-200 font-medium">
+                    Graphics Settings+
+                  </strong>,
+                ]}
+              />
             </p>
           </div>
 
@@ -471,17 +476,17 @@ export function ToolsModal() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-zinc-200">
-                    todds Durumu
+                    {t("todds Durumu")}
                   </span>
                   {toddsStatus?.installed ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/12 text-emerald-300">
                       <CheckCircle2 className="w-2.5 h-2.5" />
-                      todds Hazır
+                      {t("todds Hazır")}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/12 text-amber-300">
                       <AlertCircle className="w-2.5 h-2.5" />
-                      todds Kurulu Değil
+                      {t("todds Kurulu Değil")}
                     </span>
                   )}
                 </div>
@@ -504,7 +509,7 @@ export function ToolsModal() {
                   ) : (
                     <Download className="w-3.5 h-3.5" />
                   )}
-                  <span>{isSettingUpTodds ? "Kuruluyor..." : "todds Kur"}</span>
+                  <span>{isSettingUpTodds ? t("Kuruluyor...") : t("todds Kur")}</span>
                 </button>
               )}
             </div>
@@ -513,13 +518,13 @@ export function ToolsModal() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <span className="text-[11px] font-medium text-zinc-400">
-                  Kapsam
+                  {t("Kapsam")}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {(
                     [
-                      { id: "active", label: "Aktif Modlar" },
-                      { id: "all", label: "Tüm Modlar" },
+                      { id: "active", label: t("Aktif Modlar") },
+                      { id: "all", label: t("Tüm Modlar") },
                     ] as { id: ToddsScope; label: string }[]
                   ).map((opt) => (
                     <button
@@ -541,14 +546,14 @@ export function ToolsModal() {
 
               <div className="space-y-1.5">
                 <span className="text-[11px] font-medium text-zinc-400">
-                  Kalite Profili
+                  {t("Kalite Profili")}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {(
                     [
-                      { id: "high", label: "Yüksek (BC7)" },
-                      { id: "balanced", label: "Dengeli (BC3)" },
-                      { id: "fast", label: "Hızlı (BC1)" },
+                      { id: "high", label: t("Yüksek (BC7)") },
+                      { id: "balanced", label: t("Dengeli (BC3)") },
+                      { id: "fast", label: t("Hızlı (BC1)") },
                     ] as { id: ToddsPreset; label: string }[]
                   ).map((opt) => (
                     <button
@@ -583,7 +588,7 @@ export function ToolsModal() {
                   ) : (
                     <Play className="w-3.5 h-3.5 fill-current" />
                   )}
-                  <span>DDS&apos;ye Dönüştür</span>
+                  <span>{t("DDS'ye Dönüştür")}</span>
                 </button>
 
                 <button
@@ -593,7 +598,7 @@ export function ToolsModal() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 disabled:opacity-40 transition-colors"
                 >
                   <Eraser className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>DDS Dosyalarını Temizle (Geri Al)</span>
+                  <span>{t("DDS Dosyalarını Temizle (Geri Al)")}</span>
                 </button>
               </div>
 
@@ -604,7 +609,7 @@ export function ToolsModal() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-rose-500/18 hover:bg-rose-500/28 text-rose-200 transition-colors"
                 >
                   <Ban className="w-3.5 h-3.5" />
-                  <span>İptal Et</span>
+                  <span>{t("İptal Et")}</span>
                 </button>
               )}
             </div>
@@ -615,23 +620,23 @@ export function ToolsModal() {
             <div className="px-3 py-1.5 bg-[#121218] border-b border-zinc-800/80 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-300">
                 <Terminal className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Canlı Çıktı</span>
+                <span>{t("Canlı Çıktı")}</span>
                 {toddsResultState === "running" && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px]">
                     <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                    Çalışıyor...
+                    {t("Çalışıyor...")}
                   </span>
                 )}
                 {toddsResultState === "success" && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">
                     <CheckCircle2 className="w-2.5 h-2.5" />
-                    Tamamlandı
+                    {t("Tamamlandı")}
                   </span>
                 )}
                 {toddsResultState === "error" && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px]">
                     <AlertCircle className="w-2.5 h-2.5" />
-                    Hata
+                    {t("Hata")}
                   </span>
                 )}
               </div>
@@ -642,15 +647,14 @@ export function ToolsModal() {
                 onClick={() => setToddsLogs([])}
                 className="text-[10px] text-zinc-500 hover:text-zinc-200 disabled:opacity-35 transition-colors"
               >
-                Temizle
+                {t("Temizle")}
               </button>
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto p-3 font-mono text-[11px] leading-relaxed select-text space-y-0.5">
               {toddsLogs.length === 0 ? (
                 <div className="text-zinc-600 italic">
-                  todds çıktısı işlem başlatıldığında burada canlı olarak
-                  görünecek...
+                  {t("todds çıktısı işlem başlatıldığında burada canlı olarak görünecek...")}
                 </div>
               ) : (
                 toddsLogs.map((l) => (
@@ -679,7 +683,7 @@ export function ToolsModal() {
           <div className="rounded-lg bg-[#111116] border border-zinc-800/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 text-xs">
             <div className="flex items-center gap-2 flex-wrap text-zinc-400">
               <span>
-                Toplam:{" "}
+                {t("Toplam:")}{" "}
                 <strong className="text-zinc-200 font-mono">
                   {configStats.total}
                 </strong>{" "}
@@ -693,7 +697,7 @@ export function ToolsModal() {
                     : "text-zinc-500"
                 }
               >
-                Yetim (Kurulu Değil):{" "}
+                {t("Yetim (Kurulu Değil):")}{" "}
                 <strong className="font-mono">{configStats.orphanCount}</strong>{" "}
                 ({formatBytes(configStats.orphanBytes)})
               </span>
@@ -711,7 +715,7 @@ export function ToolsModal() {
                     isScanningConfigs ? "animate-spin text-amber-400" : ""
                   }`}
                 />
-                <span>Yenile</span>
+                <span>{t("Yenile")}</span>
               </button>
 
               <button
@@ -720,7 +724,7 @@ export function ToolsModal() {
                 onClick={handleSelectAllOrphans}
                 className="px-2.5 py-1 rounded-md text-xs text-zinc-200 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 transition-colors"
               >
-                Tüm Yetimleri Seç ({configStats.orphanCount})
+                {t("Tüm Yetimleri Seç ({0})", configStats.orphanCount)}
               </button>
 
               {selectedFiles.size > 0 && (
@@ -732,7 +736,7 @@ export function ToolsModal() {
                   }}
                   className="px-2.5 py-1 rounded-md text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70 transition-colors"
                 >
-                  Seçimi Temizle
+                  {t("Seçimi Temizle")}
                 </button>
               )}
 
@@ -753,8 +757,8 @@ export function ToolsModal() {
                 )}
                 <span>
                   {confirmDelete
-                    ? `Emin misin? (${selectedFiles.size} sil)`
-                    : `Seçilenleri Sil (${selectedFiles.size})`}
+                    ? t("Emin misin? ({0} sil)", selectedFiles.size)
+                    : t("Seçilenleri Sil ({0})", selectedFiles.size)}
                 </span>
               </button>
             </div>
@@ -765,12 +769,12 @@ export function ToolsModal() {
             <div className="flex items-center gap-1 text-[11px]">
               {(
                 [
-                  { id: "orphans", label: `Yetimler (${configStats.orphanCount})` },
+                  { id: "orphans", label: t("Yetimler ({0})", configStats.orphanCount) },
                   {
                     id: "matched",
-                    label: `Eşleşenler (${configStats.matchedCount})`,
+                    label: t("Eşleşenler ({0})", configStats.matchedCount),
                   },
-                  { id: "all", label: `Tümü (${configStats.total})` },
+                  { id: "all", label: t("Tümü ({0})", configStats.total) },
                 ] as { id: ConfigFilter; label: string }[]
               ).map((tab) => (
                 <button
@@ -794,14 +798,14 @@ export function ToolsModal() {
                 type="text"
                 value={configQuery}
                 onChange={(e) => setConfigQuery(e.target.value)}
-                placeholder="Dosya veya mod adı ara..."
+                placeholder={t("Dosya veya mod adı ara...")}
                 className="w-full h-7 pl-8 pr-6 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none"
               />
               {configQuery && (
                 <button
                   type="button"
                   onClick={() => setConfigQuery("")}
-                  aria-label="Aramayı temizle"
+                  aria-label={t("Aramayı temizle")}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -815,15 +819,15 @@ export function ToolsModal() {
             {isScanningConfigs ? (
               <div className="h-full flex items-center justify-center gap-2 text-xs text-zinc-400">
                 <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
-                <span>Config klasörü taranıyor...</span>
+                <span>{t("Config klasörü taranıyor...")}</span>
               </div>
             ) : filteredConfigs.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center gap-1.5 p-6 text-center text-xs text-zinc-500">
                 <CheckCircle2 className="w-6 h-6 text-emerald-500/75" />
                 <span>
                   {configFilter === "orphans" && configStats.orphanCount === 0
-                    ? "Artık (yetim) mod config dosyası bulunmadı."
-                    : "Bu filtreyle eşleşen Mod_*.xml dosyası yok."}
+                    ? t("Artık (yetim) mod config dosyası bulunmadı.")
+                    : t("Bu filtreyle eşleşen Mod_*.xml dosyası yok.")}
                 </span>
               </div>
             ) : (
@@ -857,7 +861,7 @@ export function ToolsModal() {
                         <div className="mt-0.5 flex items-center gap-1.5">
                           {item.isOrphan ? (
                             <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-medium">
-                              Yetim (Kurulu Değil)
+                              {t("Yetim (Kurulu Değil)")}
                             </span>
                           ) : (
                             <span className="text-[11px] text-zinc-400 truncate">
@@ -871,8 +875,8 @@ export function ToolsModal() {
                     <button
                       type="button"
                       onClick={() => void handleRevealConfig(item.path)}
-                      title={`Klasörde göster: ${item.path}`}
-                      aria-label={`${item.fileName} dosyasını klasörde göster`}
+                      title={t("Klasörde göster: {0}", item.path)}
+                      aria-label={t("{0} dosyasını klasörde göster", item.fileName)}
                       className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800/70 transition-colors shrink-0"
                     >
                       <FolderOpen className="w-3.5 h-3.5" />
@@ -892,7 +896,7 @@ export function ToolsModal() {
           onClick={closeTools}
           className="px-4 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
         >
-          Kapat
+          {t("Kapat")}
         </button>
       </div>
     </dialog>

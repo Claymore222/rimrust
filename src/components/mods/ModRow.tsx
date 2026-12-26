@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { DraggableAttributes } from "@dnd-kit/core";
 import type { SyntheticListenerMap } from "@dnd-kit/core/dist/hooks/utilities";
 import { AlertCircle, AlertTriangle, GripVertical } from "lucide-react";
@@ -50,6 +51,8 @@ export const ModRow = memo(function ModRow({
   onDoubleClick,
   onContextMenu,
 }: ModRowProps) {
+  const t = useT();
+  const isMissing = Boolean(mod.isMissing);
   const versionCompatible = isVersionCompatible(
     mod.supportedVersions,
     gameVersion,
@@ -63,18 +66,20 @@ export const ModRow = memo(function ModRow({
   const tooltipLines: string[] = [];
   if (!versionCompatible) {
     tooltipLines.push(
-      `Sürüm uyumsuz (Desteklenen: ${mod.supportedVersions.join(", ") || "Belirtilmemiş"})`,
+      t("Sürüm uyumsuz (Desteklenen: {0})", mod.supportedVersions.join(", ") || t("Belirtilmemiş")),
     );
   }
   for (const issue of issues) {
     tooltipLines.push(issue.message);
   }
   for (const w of mod.warnings) {
-    tooltipLines.push(`About.xml uyarısı: ${w.message}`);
+    tooltipLines.push(t("About.xml uyarısı: {0}", w.message));
   }
   const statusTooltip = tooltipLines.join("\n");
 
-  const sourceLabel = getSourceLabel(mod.source, mod.packageId);
+  const sourceLabel = isMissing
+    ? t("Eksik")
+    : getSourceLabel(mod.source, mod.packageId);
 
   return (
     <div
@@ -165,7 +170,11 @@ export const ModRow = memo(function ModRow({
       )}
 
       {/* Low-contrast calm source tag */}
-      <span className="shrink-0 px-1.5 py-0.5 rounded bg-zinc-800/60 text-zinc-400 text-[9px] font-medium uppercase tracking-wide leading-none">
+      <span className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-medium uppercase tracking-wide leading-none ${
+          isMissing
+            ? "bg-rose-500/20 text-rose-200"
+            : "bg-zinc-800/60 text-zinc-400"
+        }`}>
         {sourceLabel}
       </span>
     </div>

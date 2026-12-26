@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::Write;
@@ -59,7 +60,7 @@ pub fn save_user_rule(rules_path: &Path, rule: UserSortRule) -> Result<Vec<UserS
     let package_id = rule.package_id.trim().to_lowercase();
     if package_id.is_empty() {
         return Err(AppError::InvalidInput(
-            "Rule packageId cannot be empty".to_string(),
+            tr!("Kuralın packageId alanı boş olamaz", "Rule packageId cannot be empty"),
         ));
     }
 
@@ -72,12 +73,18 @@ pub fn save_user_rule(rules_path: &Path, rule: UserSortRule) -> Result<Vec<UserS
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| {
                     AppError::InvalidInput(
-                        "LoadAfter and LoadBefore rules require a targetPackageId".to_string(),
+                        tr!(
+                            "LoadAfter ve LoadBefore kuralları için hedef mod gerekli",
+                            "LoadAfter and LoadBefore rules require a targetPackageId",
+                        ),
                     )
                 })?;
             if target == package_id {
                 return Err(AppError::InvalidInput(
-                    "A mod cannot have a sorting rule referencing itself".to_string(),
+                    tr!(
+                        "Bir modun kuralı kendisini hedef alamaz",
+                        "A mod cannot have a sorting rule referencing itself",
+                    ),
                 ));
             }
             Some(target)

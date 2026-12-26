@@ -1,3 +1,4 @@
+import { getLocale, t } from "../i18n";
 import { create } from "zustand";
 import * as tauriApi from "../services/tauriApi";
 import type {
@@ -234,7 +235,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       .getState()
       .showToast(
         "info",
-        "RimWorld Mod Kataloğu indiriliyor (~6 MB)...",
+        t("RimWorld Mod Kataloğu indiriliyor (~6 MB)..."),
         4000,
       );
     try {
@@ -244,7 +245,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         .getState()
         .showToast(
           "success",
-          `Katalog hazır (${status.modCount.toLocaleString("tr-TR")} mod).`,
+          t("Katalog hazır ({0} mod).", status.modCount.toLocaleString(getLocale())),
           3400,
         );
       return status;
@@ -254,7 +255,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Katalog güncellenemedi: ${tauriApi.formatError(err)}`,
+          t("Katalog güncellenemedi: {0}", tauriApi.formatError(err)),
           5500,
         );
       return null;
@@ -356,7 +357,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
             .getState()
             .showToast(
               "success",
-              "Workshop indirme işlemi tamamlandı. Mod listesi yenileniyor...",
+              t("Workshop indirme işlemi tamamlandı. Mod listesi yenileniyor..."),
               3200,
             );
           onBatchComplete?.();
@@ -402,13 +403,13 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
     set({ isSettingUpSteamCmd: true });
     useModStore
       .getState()
-      .showToast("info", "SteamCMD indiriliyor ve kuruluyor...", 4000);
+      .showToast("info", t("SteamCMD indiriliyor ve kuruluyor..."), 4000);
     try {
       const status = await tauriApi.setupSteamCmd();
       set({ steamCmdStatus: status, isSettingUpSteamCmd: false });
       useModStore
         .getState()
-        .showToast("success", "SteamCMD başarıyla kuruldu.", 3000);
+        .showToast("success", t("SteamCMD başarıyla kuruldu."), 3000);
       return status;
     } catch (err) {
       set({ isSettingUpSteamCmd: false });
@@ -416,7 +417,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `SteamCMD kurulumu başarısız: ${tauriApi.formatError(err)}`,
+          t("SteamCMD kurulumu başarısız: {0}", tauriApi.formatError(err)),
           5500,
         );
       return null;
@@ -433,14 +434,14 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       if (resolved.itemIds.length === 0) {
         useModStore
           .getState()
-          .showToast("info", "Koleksiyonda indirilebilir öğe bulunamadı.", 3000);
+          .showToast("info", t("Koleksiyonda indirilebilir öğe bulunamadı."), 3000);
         return false;
       }
       useModStore
         .getState()
         .showToast(
           "info",
-          `${resolved.title ?? `Koleksiyon #${resolved.collectionId}`}: ${resolved.itemIds.length} mod kuyruğa ekleniyor...`,
+          t("{0}: {1} mod kuyruğa ekleniyor...", resolved.title ?? t("Koleksiyon #{0}", resolved.collectionId), resolved.itemIds.length),
           3200,
         );
       return await get().enqueueDownloads(resolved.itemIds);
@@ -450,7 +451,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Koleksiyon çözümlenemedi: ${tauriApi.formatError(err)}`,
+          t("Koleksiyon çözümlenemedi: {0}", tauriApi.formatError(err)),
           5000,
         );
       return false;
@@ -481,7 +482,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Workshop öğesi çözümlenemedi: ${tauriApi.formatError(err)}`,
+          t("Workshop öğesi çözümlenemedi: {0}", tauriApi.formatError(err)),
           5000,
         );
       return false;
@@ -516,7 +517,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
           title: titlesById?.[id] ?? existingTitle,
           status: "queued",
           percent: null,
-          message: "Sırada bekleniyor...",
+          message: t("Sırada bekleniyor..."),
         };
         if (!nextOrder.includes(id)) {
           nextOrder.push(id);
@@ -561,7 +562,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       });
       useModStore
         .getState()
-        .showToast("error", `İndirme başlatılamadı: ${errMsg}`, 5500);
+        .showToast("error", t("İndirme başlatılamadı: {0}", errMsg), 5500);
       return false;
     }
   },
@@ -577,7 +578,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
             nextJobs[id] = {
               ...nextJobs[id],
               status: "cancelled",
-              message: "Kullanıcı tarafından iptal edildi.",
+              message: t("Kullanıcı tarafından iptal edildi."),
             };
           }
         }
@@ -589,13 +590,13 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       });
       useModStore
         .getState()
-        .showToast("info", "İndirme kuyruğu iptal edildi.", 2600);
+        .showToast("info", t("İndirme kuyruğu iptal edildi."), 2600);
     } catch (err) {
       useModStore
         .getState()
         .showToast(
           "error",
-          `İptal edilemedi: ${tauriApi.formatError(err)}`,
+          t("İptal edilemedi: {0}", tauriApi.formatError(err)),
           4500,
         );
     }
@@ -640,13 +641,13 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
             .getState()
             .showToast(
               "info",
-              `${outdatedCount} mod için güncelleme mevcut.`,
+              t("{0} mod için güncelleme mevcut.", outdatedCount),
               3600,
             );
         } else {
           useModStore
             .getState()
-            .showToast("success", "Tüm takip edilen modlar güncel.", 2800);
+            .showToast("success", t("Tüm takip edilen modlar güncel."), 2800);
         }
       }
       return results;
@@ -657,7 +658,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
           .getState()
           .showToast(
             "error",
-            `Güncelleme kontrolü başarısız: ${tauriApi.formatError(err)}`,
+            t("Güncelleme kontrolü başarısız: {0}", tauriApi.formatError(err)),
             5000,
           );
       }
@@ -707,8 +708,8 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         .showToast(
           "success",
           target
-            ? `"${target.modName}" eski sürümüne geri yüklendi.`
-            : `Mod #${workshopId} eski sürümüne geri yüklendi.`,
+            ? t("\"{0}\" eski sürümüne geri yüklendi.", target.modName)
+            : t("Mod #{0} eski sürümüne geri yüklendi.", workshopId),
           3600,
         );
       await onComplete?.();
@@ -720,7 +721,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         .getState()
         .showToast(
           "error",
-          `Geri yükleme başarısız: ${tauriApi.formatError(err)}`,
+          t("Geri yükleme başarısız: {0}", tauriApi.formatError(err)),
           5500,
         );
       return false;

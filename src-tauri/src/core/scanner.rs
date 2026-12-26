@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -153,24 +154,35 @@ pub fn delete_mod_from_disk(
 ) -> Result<(), AppError> {
     if mod_info.source == ModSource::Official {
         return Err(AppError::InvalidInput(
-            "Core ve resmi RimWorld DLC'leri silinemez.".to_string(),
+            tr!(
+                "Core ve resmi RimWorld DLC'leri silinemez.",
+                "Core and the official RimWorld DLCs cannot be deleted.",
+            ),
         ));
     }
 
     let mod_path = Path::new(&mod_info.path);
     let canonical_mod = std::fs::canonicalize(mod_path).map_err(|_| {
-        AppError::PathNotFound(format!("Mod klasörü bulunamadı: {}", mod_info.path))
+        AppError::PathNotFound(tr!(
+            "Mod klasörü bulunamadı: {}",
+            "Mod folder not found: {}",
+            mod_info.path
+        ))
     })?;
     let canonical_root = std::fs::canonicalize(allowed_root).map_err(|_| {
-        AppError::PathNotFound(format!(
+        AppError::PathNotFound(tr!(
             "İzin verilen mod dizini bulunamadı: {}",
+            "Allowed mod folder not found: {}",
             allowed_root.display()
         ))
     })?;
 
     if !canonical_mod.is_dir() || canonical_mod.parent() != Some(canonical_root.as_path()) {
         return Err(AppError::InvalidInput(
-            "Güvenlik engeli: Mod klasörü yalnızca yapılandırılmış Mods veya Workshop dizininin doğrudan alt klasörü ise silinebilir.".to_string(),
+            tr!(
+                "Güvenlik engeli: Mod klasörü yalnızca yapılandırılmış Mods veya Workshop dizininin doğrudan alt klasörü ise silinebilir.",
+                "Safety check: a mod folder can only be deleted if it is directly inside the configured Mods or Workshop folder.",
+            ),
         ));
     }
 

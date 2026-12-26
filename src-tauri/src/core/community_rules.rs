@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Write;
@@ -122,10 +123,17 @@ fn extend_unique(target: &mut Vec<String>, incoming: Vec<String>) {
 pub fn parse_community_rules_json(json: &str) -> Result<CommunityRules, AppError> {
     let trimmed = json.strip_prefix('\u{feff}').unwrap_or(json);
     let root: Value = serde_json::from_str(trimmed)
-        .map_err(|e| AppError::InvalidConfig(format!("Invalid communityRules.json: {}", e)))?;
+        .map_err(|e| AppError::InvalidConfig(tr!(
+            "Geçersiz communityRules.json: {}",
+            "Invalid communityRules.json: {}",
+            e
+        )))?;
 
     let root_obj = root.as_object().ok_or_else(|| {
-        AppError::InvalidConfig("communityRules.json root must be a JSON object".to_string())
+        AppError::InvalidConfig(tr!(
+            "communityRules.json bir JSON nesnesiyle başlamalı",
+            "communityRules.json root must be a JSON object",
+        ))
     })?;
 
     let updated_at = root_obj

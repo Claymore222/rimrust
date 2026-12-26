@@ -1,33 +1,35 @@
 use serde::Serialize;
 use thiserror::Error;
 
+use crate::tr;
+
 #[derive(Debug, Error)]
 pub enum AppError {
-    #[error("I/O error: {0}")]
+    #[error("{label}: {0}", label = tr!("Dosya hatası", "I/O error"))]
     Io(#[from] std::io::Error),
 
-    #[error("XML error: {0}")]
+    #[error("{label}: {0}", label = tr!("XML hatası", "XML error"))]
     Xml(String),
 
-    #[error("Path not found: {0}")]
+    #[error("{label}: {0}", label = tr!("Yol bulunamadı", "Path not found"))]
     PathNotFound(String),
 
-    #[error("Invalid configuration: {0}")]
+    #[error("{label}: {0}", label = tr!("Geçersiz yapılandırma", "Invalid configuration"))]
     InvalidConfig(String),
 
-    #[error("Invalid input: {0}")]
+    #[error("{label}: {0}", label = tr!("Geçersiz giriş", "Invalid input"))]
     InvalidInput(String),
 
-    #[error("Network error: {0}")]
+    #[error("{label}: {0}", label = tr!("Ağ hatası", "Network error"))]
     Network(String),
 
-    #[error("Process error: {0}")]
+    #[error("{label}: {0}", label = tr!("İşlem hatası", "Process error"))]
     Process(String),
 
-    #[error("Operation cancelled: {0}")]
+    #[error("{label}: {0}", label = tr!("İşlem iptal edildi", "Operation cancelled"))]
     Cancelled(String),
 
-    #[error("Internal error: {0}")]
+    #[error("{label}: {0}", label = tr!("Dahili hata", "Internal error"))]
     Internal(String),
 }
 

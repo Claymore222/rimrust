@@ -1,3 +1,4 @@
+import { useLanguageStore, useT } from "../../i18n";
 import {
   ArrowUpDown,
   Check,
@@ -38,6 +39,8 @@ interface ModContextMenuProps {
 }
 
 export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
+  const t = useT();
+  const language = useLanguageStore((s) => s.language);
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({
     left: menu?.x ?? 0,
@@ -96,6 +99,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
   if (!menu) return null;
 
   const { mod, isActive } = menu;
+  const isInstalled = !mod.isMissing;
   const currentColor = modColors[normalizePkgId(mod.packageId)] ?? null;
 
   const handleOpenFolder = async () => {
@@ -103,7 +107,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
     try {
       await tauriApi.openFolder(mod.path);
     } catch (err) {
-      showToast("error", `Klasör açılamadı: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Klasör açılamadı: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -113,7 +117,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
     try {
       await tauriApi.openExternalUrl(getWorkshopUrl(mod.publishedFileId));
     } catch (err) {
-      showToast("error", `Bağlantı açılamadı: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Bağlantı açılamadı: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -121,9 +125,9 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
     onClose();
     try {
       await navigator.clipboard.writeText(mod.packageId);
-      showToast("info", `Kopyalandı: ${mod.packageId}`, 2000);
+      showToast("info", t("Kopyalandı: {0}", mod.packageId), 2000);
     } catch {
-      showToast("error", "Panoya kopyalanamadı.");
+      showToast("error", t("Panoya kopyalanamadı."));
     }
   };
 
@@ -141,7 +145,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
     <div
       ref={menuRef}
       role="menu"
-      aria-label={`${mod.name} işlemleri`}
+      aria-label={t("{0} işlemleri", mod.name)}
       style={{ left: pos.left, top: pos.top }}
       className="fixed z-50 w-56 rounded-md bg-zinc-900 border border-zinc-700/90 shadow-2xl shadow-black/70 py-1 text-xs text-zinc-200"
     >
@@ -164,18 +168,20 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
               isActive ? "text-rose-400" : "text-emerald-400"
             }`}
           />
-          <span>{isActive ? "Pasif Yap" : "Aktif Et"}</span>
+          <span>{isActive ? t("Pasif Yap") : t("Aktif Et")}</span>
         </button>
 
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => void handleOpenFolder()}
-          className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
-        >
-          <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span>Mod Klasörünü Aç</span>
-        </button>
+        {isInstalled && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => void handleOpenFolder()}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
+          >
+            <FolderOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>{t("Mod Klasörünü Aç")}</span>
+          </button>
+        )}
 
         {mod.publishedFileId && (
           <button
@@ -185,7 +191,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
             className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
           >
             <ExternalLink className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span>Steam Workshop&apos;ta Aç</span>
+            <span>{t("Steam Workshop'ta Aç")}</span>
           </button>
         )}
 
@@ -196,21 +202,23 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
           className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
         >
           <Copy className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-          <span>packageId Kopyala</span>
+          <span>{t("packageId Kopyala")}</span>
         </button>
 
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onClose();
-            openWorkshopTab(getTurkishTranslationSearchUrl(mod.name));
-          }}
-          className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
-        >
-          <Languages className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span>Workshop&apos;ta TR Çeviri Ara</span>
-        </button>
+        {language === "tr" && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              openWorkshopTab(getTurkishTranslationSearchUrl(mod.name));
+            }}
+            className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
+          >
+            <Languages className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span>{t("Workshop'ta TR Çeviri Ara")}</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -222,7 +230,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
           className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
         >
           <ArrowUpDown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span>Özel Sıralama Kuralı...</span>
+          <span>{t("Özel Sıralama Kuralı...")}</span>
         </button>
 
         <button
@@ -235,14 +243,14 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
           className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-800 text-left transition-colors"
         >
           <FileCog className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-          <span>Mod Ayar Dosyaları (Config)</span>
+          <span>{t("Mod Ayar Dosyaları (Config)")}</span>
         </button>
       </div>
 
       <div className="border-t border-zinc-800 px-2.5 py-2">
         <div className="flex items-center gap-1.5 text-[10px] font-medium text-zinc-400 mb-1.5">
           <Palette className="w-3 h-3" />
-          <span>Renk Etiketi Ata</span>
+          <span>{t("Renk Etiketi Ata")}</span>
         </div>
         <div className="flex items-center gap-1.5">
           {MOD_TAG_COLORS.map((c) => {
@@ -251,8 +259,8 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
               <button
                 key={c.id}
                 type="button"
-                title={c.label}
-                aria-label={c.label}
+                title={t(c.label)}
+                aria-label={t(c.label)}
                 onClick={() => handleSelectColor(c.hex)}
                 style={{ backgroundColor: c.hex }}
                 className={`w-5 h-5 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${
@@ -265,8 +273,8 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
           })}
           <button
             type="button"
-            title="Renk etiketini temizle"
-            aria-label="Renk etiketini temizle"
+            title={t("Renk etiketini temizle")}
+            aria-label={t("Renk etiketini temizle")}
             onClick={() => handleSelectColor(null)}
             className={`w-5 h-5 rounded-full border border-zinc-700 bg-zinc-950 hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-100 transition-colors ${
               !currentColor ? "opacity-50" : ""
@@ -277,7 +285,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
         </div>
       </div>
 
-      {mod.source !== "official" && (
+      {isInstalled && mod.source !== "official" && (
         <div className="border-t border-zinc-800 py-1">
           <button
             type="button"
@@ -289,7 +297,7 @@ export function ModContextMenu({ menu, onClose }: ModContextMenuProps) {
             className="w-full flex items-center gap-2 px-2.5 py-1.5 text-zinc-300 hover:bg-rose-500/15 hover:text-rose-200 text-left transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            <span>Modu Sil...</span>
+            <span>{t("Modu Sil...")}</span>
           </button>
         </div>
       )}

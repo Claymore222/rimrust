@@ -1,3 +1,5 @@
+import { useT, type Language, type MessageKey } from "../../i18n";
+import { RichText } from "../../i18n/RichText";
 import {
   AlertCircle,
   ArrowUpDown,
@@ -31,8 +33,8 @@ interface SettingsModalProps {
 
 interface PathFieldDef {
   key: keyof AppPaths;
-  label: string;
-  placeholder: string;
+  label: MessageKey;
+  placeholder: MessageKey;
   optional?: boolean;
 }
 
@@ -63,6 +65,7 @@ const PATH_FIELDS: PathFieldDef[] = [
 ];
 
 export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
+  const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const updateSectionRef = useRef<HTMLElement>(null);
 
@@ -73,6 +76,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
   const isUpdatingRules = useSettingsStore((s) => s.isUpdatingRules);
   const runDetectPaths = useSettingsStore((s) => s.runDetectPaths);
   const saveSettings = useSettingsStore((s) => s.saveSettings);
+  const setLanguage = useSettingsStore((s) => s.setLanguage);
   const refreshCommunityRules = useSettingsStore(
     (s) => s.refreshCommunityRules,
   );
@@ -235,9 +239,9 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
             detected.paths.workshopModsDir ?? prev.workshopModsDir,
           configDir: detected.paths.configDir ?? prev.configDir,
         }));
-        showToast("info", "RimWorld klasör yolları otomatik algılandı.", 2600);
+        showToast("info", t("RimWorld klasör yolları otomatik algılandı."), 2600);
       } else {
-        showToast("error", "Klasör yolları algılanamadı.");
+        showToast("error", t("Klasör yolları algılanamadı."));
       }
     } finally {
       setIsDetecting(false);
@@ -247,7 +251,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
   const handleBrowse = async (field: PathFieldDef) => {
     try {
       const picked = await tauriApi.pickDirectory(
-        field.label,
+        t(field.label),
         draftPaths[field.key],
       );
       if (!picked) return;
@@ -268,7 +272,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
           }));
           showToast(
             "success",
-            "Mods ve Config yolları otomatik dolduruldu.",
+            t("Mods ve Config yolları otomatik dolduruldu."),
             2800,
           );
         } catch {
@@ -278,7 +282,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
         setDraftPaths((prev) => ({ ...prev, [field.key]: picked }));
       }
     } catch (err) {
-      showToast("error", `Klasör seçilemedi: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Klasör seçilemedi: {0}", tauriApi.formatError(err)));
     }
   };
 
@@ -293,7 +297,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
     } catch (err) {
       showToast(
         "error",
-        `SteamCMD dosyası seçilemedi: ${tauriApi.formatError(err)}`,
+        t("SteamCMD dosyası seçilemedi: {0}", tauriApi.formatError(err)),
       );
     }
   };
@@ -303,13 +307,13 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
       const status = await refreshCommunityRules();
       showToast(
         "success",
-        `Topluluk kuralları güncellendi (${status.ruleCount} kural).`,
+        t("Topluluk kuralları güncellendi ({0} kural).", status.ruleCount),
         3200,
       );
     } catch (err) {
       showToast(
         "error",
-        `Kurallar güncellenemedi: ${tauriApi.formatError(err)}`,
+        t("Kurallar güncellenemedi: {0}", tauriApi.formatError(err)),
         5000,
       );
     }
@@ -342,7 +346,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
       setSettingsOpen(false);
       await onSavedAndRescan(nextSettings.paths);
     } catch (err) {
-      showToast("error", `Ayarlar kaydedilemedi: ${tauriApi.formatError(err)}`);
+      showToast("error", t("Ayarlar kaydedilemedi: {0}", tauriApi.formatError(err)));
     } finally {
       setIsSaving(false);
     }
@@ -352,16 +356,16 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
     const val = draftPaths[field.key]?.trim();
     if (!val) {
       if (field.optional) {
-        return { tone: "neutral" as const, label: "İsteğe Bağlı" };
+        return { tone: "neutral" as const, label: t("İsteğe Bağlı") };
       }
-      return { tone: "error" as const, label: "Ayarlanmadı" };
+      return { tone: "error" as const, label: t("Ayarlanmadı") };
     }
     if (pathExistence) {
       return pathExistence[field.key]
-        ? { tone: "ok" as const, label: "Mevcut" }
-        : { tone: "error" as const, label: "Bulunamadı" };
+        ? { tone: "ok" as const, label: t("Mevcut") }
+        : { tone: "error" as const, label: t("Bulunamadı") };
     }
-    return { tone: "neutral" as const, label: "Kontrol ediliyor..." };
+    return { tone: "neutral" as const, label: t("Kontrol ediliyor...") };
   };
 
   return (
@@ -378,18 +382,17 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
             id="settings-modal-title"
             className="text-sm font-semibold text-zinc-100"
           >
-            RimRust Ayarları
+            {t("RimRust Ayarları")}
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Oyun klasörlerini, SteamCMD yolunu ve sıralama seçeneklerini
-            yapılandırın.
+            {t("Oyun klasörlerini, SteamCMD yolunu ve sıralama seçeneklerini yapılandırın.")}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setSettingsOpen(false)}
-          aria-label="Ayarları kapat"
+          aria-label={t("Ayarları kapat")}
           className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
         >
           <X className="w-4 h-4" />
@@ -398,11 +401,44 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
 
       {/* Scrollable Body */}
       <div className="p-5 space-y-5 overflow-y-auto flex-1 min-h-0">
+        {/* Language Section */}
+        <section className="space-y-3">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            {t("Dil")}
+          </h2>
+          <div className="rounded-lg bg-[#111116] border border-zinc-800/80 p-3.5 flex items-center justify-between gap-3">
+            <label htmlFor="language-select">
+              <span className="block text-xs font-medium text-zinc-100">
+                {t("Arayüz Dili")}
+              </span>
+              <span className="block text-[11px] text-zinc-500 mt-0.5">
+                {t("Seçtiğin anda uygulanır ve kaydedilir.")}
+              </span>
+            </label>
+            <select
+              id="language-select"
+              value={settings.language ?? "system"}
+              onChange={(e) =>
+                void setLanguage(
+                  e.target.value === "system"
+                    ? null
+                    : (e.target.value as Language),
+                )
+              }
+              className="h-8 px-2.5 rounded-md bg-[#0e0e12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-200 outline-none"
+            >
+              <option value="system">{t("Sistem Dili")}</option>
+              <option value="tr">Türkçe</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </section>
+
         {/* Paths Section */}
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              Klasör Yolları
+              {t("Klasör Yolları")}
             </h2>
             <button
               type="button"
@@ -415,22 +451,25 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                   isDetecting ? "animate-spin text-amber-400" : ""
                 }`}
               />
-              <span>{isDetecting ? "Algılanıyor..." : "Otomatik Algıla"}</span>
+              <span>{isDetecting ? t("Algılanıyor...") : t("Otomatik Algıla")}</span>
             </button>
           </div>
 
           <div className="rounded-lg bg-[#111116] border border-zinc-800/80 px-3.5 py-2.5 text-xs text-zinc-400 leading-relaxed flex items-start gap-2.5">
             <Info className="w-4 h-4 text-zinc-500 shrink-0 mt-0.5" />
             <p>
-              Sadece{" "}
-              <strong className="text-zinc-200 font-medium">
-                RimWorld Oyun Klasörü
-              </strong>
-              &apos;nü seçmen yeterli; Yerel Modlar (
-              <code className="font-mono text-zinc-300">Mods</code>) ve{" "}
-              <code className="font-mono text-zinc-300">Config</code> klasörleri
-              otomatik doldurulur. Epic Games / GOG kullanıyorsan Steam Workshop
-              alanını boş bırakabilirsin.
+              <RichText
+                text={t(
+                  "Sadece {0}'nü seçmen yeterli; Yerel Modlar ({1}) ve {2} klasörleri otomatik doldurulur. Epic Games / GOG kullanıyorsan Steam Workshop alanını boş bırakabilirsin.",
+                )}
+                parts={[
+                  <strong className="text-zinc-200 font-medium">
+                    {t("RimWorld Oyun Klasörü")}
+                  </strong>,
+                  <code className="font-mono text-zinc-300">Mods</code>,
+                  <code className="font-mono text-zinc-300">Config</code>,
+                ]}
+              />
             </p>
           </div>
 
@@ -444,7 +483,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                       htmlFor={`path-${field.key}`}
                       className="text-xs font-medium text-zinc-300"
                     >
-                      {field.label}
+                      {t(field.label)}
                     </label>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium ${
@@ -475,7 +514,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                           [field.key]: e.target.value,
                         }))
                       }
-                      placeholder={field.placeholder}
+                      placeholder={t(field.placeholder)}
                       className="flex-1 h-8 px-2.5 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs font-mono text-zinc-200 placeholder:text-zinc-600 outline-none"
                     />
                     <button
@@ -484,7 +523,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                       className="h-8 px-3 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 flex items-center gap-1.5 text-xs shrink-0 transition-colors"
                     >
                       <FolderOpen className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>Seç</span>
+                      <span>{t("Seç")}</span>
                     </button>
                   </div>
                 </div>
@@ -497,7 +536,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              SteamCMD (İsteğe Bağlı)
+              {t("SteamCMD (İsteğe Bağlı)")}
             </h2>
             <span
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium ${
@@ -507,7 +546,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
               }`}
             >
               <Terminal className="w-2.5 h-2.5" />
-              {steamCmdStatus?.installed ? "Hazır" : "Otomatik bulunamadı"}
+              {steamCmdStatus?.installed ? t("Hazır") : t("Otomatik bulunamadı")}
             </span>
           </div>
 
@@ -515,17 +554,23 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
             <div className="text-xs text-zinc-400 break-all leading-relaxed">
               {steamCmdStatus?.installed && steamCmdStatus.executablePath ? (
                 <span>
-                  Algılanan yol:{" "}
+                  {t("Algılanan yol:")}{" "}
                   <code className="font-mono text-zinc-200">
                     {steamCmdStatus.executablePath}
                   </code>
                 </span>
               ) : (
                 <span>
-                  Bilgisayarınızda zaten kurulu bir{" "}
-                  <code className="font-mono text-zinc-300">steamcmd.exe</code>{" "}
-                  varsa aşağıdan seçebilir veya Workshop panelinden tek tıkla
-                  kurabilirsiniz.
+                  <RichText
+                    text={t(
+                      "Bilgisayarınızda zaten kurulu bir {0} varsa aşağıdan seçebilir veya Workshop panelinden tek tıkla kurabilirsiniz.",
+                    )}
+                    parts={[
+                      <code className="font-mono text-zinc-300">
+                        steamcmd.exe
+                      </code>,
+                    ]}
+                  />
                 </span>
               )}
             </div>
@@ -536,7 +581,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                 type="text"
                 value={draftSteamcmdPath}
                 onChange={(e) => setDraftSteamcmdPath(e.target.value)}
-                placeholder="Örn. C:\steamcmd\steamcmd.exe (boşsa otomatik algılanır)"
+                placeholder={t("Örn. C:\\steamcmd\\steamcmd.exe (boşsa otomatik algılanır)")}
                 className="flex-1 h-8 px-2.5 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs font-mono text-zinc-200 placeholder:text-zinc-600 outline-none"
               />
               <button
@@ -545,16 +590,16 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                 className="h-8 px-3 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 flex items-center gap-1.5 text-xs shrink-0 transition-colors"
               >
                 <FolderOpen className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Seç</span>
+                <span>{t("Seç")}</span>
               </button>
               {draftSteamcmdPath && (
                 <button
                   type="button"
                   onClick={() => setDraftSteamcmdPath("")}
-                  title="Özel yolu temizle"
+                  title={t("Özel yolu temizle")}
                   className="h-8 px-2.5 rounded-md bg-zinc-800/70 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200 text-xs shrink-0 transition-colors"
                 >
-                  Temizle
+                  {t("Temizle")}
                 </button>
               )}
             </div>
@@ -564,7 +609,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
         {/* Community Rules Section */}
         <section className="space-y-2.5">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            Topluluk Sıralama Kuralları
+            {t("Topluluk Sıralama Kuralları")}
           </h2>
 
           <div className="rounded-lg bg-[#111116] border border-zinc-800/80 p-3.5 space-y-3">
@@ -577,11 +622,10 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
               />
               <div>
                 <div className="text-xs font-medium text-zinc-100">
-                  Sıralamada Topluluk Kurallarını Kullan
+                  {t("Sıralamada Topluluk Kurallarını Kullan")}
                 </div>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Modların kendi About.xml kurallarına ek olarak RimSort/RimPy
-                  topluluk sıralama veritabanını uygular.
+                  {t("Modların kendi About.xml kurallarına ek olarak RimSort/RimPy topluluk sıralama veritabanını uygular.")}
                 </p>
               </div>
             </label>
@@ -598,14 +642,13 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                 <div>
                   <div className="font-medium">
                     {communityRulesStatus?.loaded
-                      ? `${communityRulesStatus.ruleCount} kural yüklü`
-                      : "Yerel kural veritabanı henüz indirilmedi"}
+                      ? t("{0} kural yüklü", communityRulesStatus.ruleCount)
+                      : t("Yerel kural veritabanı henüz indirilmedi")}
                   </div>
                   <div className="text-[11px] text-zinc-500">
-                    Son güncelleme:{" "}
-                    {formatRelativeTimestamp(
+                    {t("Son güncelleme: {0}", formatRelativeTimestamp(
                       communityRulesStatus?.updatedAt ?? null,
-                    )}
+                    ))}
                   </div>
                 </div>
               </div>
@@ -622,17 +665,22 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                   }`}
                 />
                 <span>
-                  {isUpdatingRules ? "Güncelleniyor..." : "Kuralları Güncelle"}
+                  {isUpdatingRules ? t("Güncelleniyor...") : t("Kuralları Güncelle")}
                 </span>
               </button>
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-zinc-800/80">
               <div className="text-xs text-zinc-400">
-                Kendi özel yükleme sırası kurallarınızı (
-                <code className="font-mono text-zinc-300">loadAfter</code> /{" "}
-                <code className="font-mono text-zinc-300">loadBefore</code>)
-                yönetin.
+                <RichText
+                  text={t(
+                    "Kendi özel yükleme sırası kurallarınızı ({0} / {1}) yönetin.",
+                  )}
+                  parts={[
+                    <code className="font-mono text-zinc-300">loadAfter</code>,
+                    <code className="font-mono text-zinc-300">loadBefore</code>,
+                  ]}
+                />
               </div>
               <button
                 type="button"
@@ -643,7 +691,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors shrink-0"
               >
                 <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Özel Sıralama Kurallarını Yönet</span>
+                <span>{t("Özel Sıralama Kurallarını Yönet")}</span>
               </button>
             </div>
           </div>
@@ -652,7 +700,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
         {/* Game Launch Settings Section */}
         <section className="space-y-2.5">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            Oyun Başlatma Ayarları
+            {t("Oyun Başlatma Ayarları")}
           </h2>
 
           <div className="rounded-lg bg-[#111116] border border-zinc-800/80 p-3.5 space-y-3">
@@ -665,15 +713,17 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
               />
               <div>
                 <div className="text-xs font-medium text-zinc-100">
-                  Steam üzerinden başlat (
-                  <code className="font-mono text-zinc-300 text-[11px]">
-                    steam://rungameid/294100
-                  </code>
-                  )
+                  <RichText
+                    text={t("Steam üzerinden başlat ({0})")}
+                    parts={[
+                      <code className="font-mono text-zinc-300 text-[11px]">
+                        steam://rungameid/294100
+                      </code>,
+                    ]}
+                  />
                 </div>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Epic Games / GOG için kapalı bırakın; RimWorld yürütülebilir
-                  dosyası doğrudan başlatılır.
+                  {t("Epic Games / GOG için kapalı bırakın; RimWorld yürütülebilir dosyası doğrudan başlatılır.")}
                 </p>
               </div>
             </label>
@@ -683,7 +733,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                 htmlFor="launch-args-input"
                 className="text-xs font-medium text-zinc-300"
               >
-                Başlatma Argümanları (boşlukla ayrılmış)
+                {t("Başlatma Argümanları (boşlukla ayrılmış)")}
               </label>
               <input
                 id="launch-args-input"
@@ -701,30 +751,29 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
         <section ref={updateSectionRef} className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              Uygulama Güncellemesi (RimRust v{currentAppVersion})
+              {t("Uygulama Güncellemesi (RimRust v{0})", currentAppVersion)}
             </h2>
             {updateStatus === "upToDate" && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/12 text-emerald-300">
                 <CheckCircle2 className="w-2.5 h-2.5" />
-                Güncel
+                {t("Güncel")}
               </span>
             )}
             {updateStatus === "available" && availableUpdate && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-300">
-                <Download className="w-2.5 h-2.5" />v{availableUpdate.version}{" "}
-                mevcut
+                <Download className="w-2.5 h-2.5" />{t("v{0} mevcut", availableUpdate.version)}
               </span>
             )}
             {updateStatus === "checking" && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-zinc-800 text-zinc-300">
                 <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                Denetleniyor...
+                {t("Denetleniyor...")}
               </span>
             )}
             {updateStatus === "error" && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-rose-500/12 text-rose-300">
                 <AlertCircle className="w-2.5 h-2.5" />
-                Hata
+                {t("Hata")}
               </span>
             )}
           </div>
@@ -733,14 +782,14 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-zinc-300">
                 <div>
-                  Yüklü sürüm:{" "}
+                  {t("Yüklü sürüm:")}{" "}
                   <strong className="font-mono text-zinc-100">
                     v{currentAppVersion}
                   </strong>
                 </div>
                 {availableUpdate && (
                   <div className="text-[11px] text-emerald-300 mt-0.5">
-                    Yeni sürüm hazır:{" "}
+                    {t("Yeni sürüm hazır:")}{" "}
                     <strong className="font-mono">
                       v{availableUpdate.version}
                     </strong>
@@ -773,8 +822,8 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                 />
                 <span>
                   {updateStatus === "checking"
-                    ? "Denetleniyor..."
-                    : "Güncelleme Denetle"}
+                    ? t("Denetleniyor...")
+                    : t("Güncelleme Denetle")}
                 </span>
               </button>
             </div>
@@ -793,8 +842,8 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                     <div className="flex items-center justify-between text-[11px] text-zinc-400">
                       <span>
                         {updateStatus === "installing"
-                          ? "Kuruluyor ve yeniden başlatılıyor..."
-                          : "Güncelleme indiriliyor..."}
+                          ? t("Kuruluyor ve yeniden başlatılıyor...")
+                          : t("Güncelleme indiriliyor...")}
                       </span>
                       <span className="font-mono text-zinc-300 tabular-nums">
                         {downloadPercent !== null
@@ -836,10 +885,10 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
                     )}
                     <span>
                       {updateStatus === "installing"
-                        ? "Yeniden Başlatılıyor..."
+                        ? t("Yeniden Başlatılıyor...")
                         : updateStatus === "downloading"
-                          ? "İndiriliyor..."
-                          : "İndir ve Yeniden Başlat"}
+                          ? t("İndiriliyor...")
+                          : t("İndir ve Yeniden Başlat")}
                     </span>
                   </button>
                 </div>
@@ -849,8 +898,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
             <div className="flex items-center gap-2 pt-2 border-t border-zinc-800/70 text-[11px] text-zinc-500">
               <ShieldCheck className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
               <span>
-                Güncelleme sırasında ayarların, profillerin, kayıt geçmişin ve
-                mod yedeklerin eksiksiz korunur.
+                {t("Güncelleme sırasında ayarların, profillerin, kayıt geçmişin ve mod yedeklerin eksiksiz korunur.")}
               </span>
             </div>
           </div>
@@ -864,7 +912,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
           onClick={() => setSettingsOpen(false)}
           className="px-3.5 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
         >
-          İptal
+          {t("İptal")}
         </button>
         <button
           type="button"
@@ -873,7 +921,7 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
           className="flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:opacity-50 transition-colors"
         >
           <Save className="w-3.5 h-3.5" />
-          <span>{isSaving ? "Kaydediliyor..." : "Kaydet ve Yeniden Tara"}</span>
+          <span>{isSaving ? t("Kaydediliyor...") : t("Kaydet ve Yeniden Tara")}</span>
         </button>
       </div>
     </dialog>

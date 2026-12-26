@@ -1,3 +1,4 @@
+import { getLocale, useT } from "../../i18n";
 import {
   AlertCircle,
   AlertTriangle,
@@ -20,6 +21,7 @@ import type { LogEntryLevel } from "../../types/system";
 type LogFilter = "all" | LogEntryLevel;
 
 export function LogAnalyzerModal() {
+  const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const isOpen = useProfileStore((s) => s.isLogAnalyzerOpen);
@@ -148,13 +150,13 @@ export function LogAnalyzerModal() {
               id="log-analyzer-title"
               className="text-sm font-semibold text-zinc-100"
             >
-              Player.log Hata Analizcisi
+              {t("Player.log Hata Analizcisi")}
             </h1>
             <p
               className="text-[11px] font-mono text-zinc-500 truncate mt-0.5"
               title={logAnalysis?.logPath ?? undefined}
             >
-              {logAnalysis?.logPath ?? "Player.log yolu aranıyor..."}
+              {logAnalysis?.logPath ?? t("Player.log yolu aranıyor...")}
             </p>
           </div>
         </div>
@@ -171,7 +173,7 @@ export function LogAnalyzerModal() {
                 isAnalyzingLog ? "animate-spin text-amber-400" : ""
               }`}
             />
-            <span>Yenile</span>
+            <span>{t("Yenile")}</span>
           </button>
 
           <button
@@ -181,13 +183,13 @@ export function LogAnalyzerModal() {
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 disabled:opacity-50 transition-colors"
           >
             <FolderOpen className="w-3.5 h-3.5 text-zinc-400" />
-            <span>Farklı Log Seç</span>
+            <span>{t("Farklı Log Seç")}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setOpen(false)}
-            aria-label="Log analizcisini kapat"
+            aria-label={t("Log analizcisini kapat")}
             className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
           >
             <X className="w-4 h-4" />
@@ -208,10 +210,8 @@ export function LogAnalyzerModal() {
                   : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
               }`}
             >
-              Tümü (
-              {(logAnalysis?.errorCount ?? 0) +
-                (logAnalysis?.warningCount ?? 0)}
-              )
+              {t("Tümü ({0})", (logAnalysis?.errorCount ?? 0) +
+                (logAnalysis?.warningCount ?? 0))}
             </button>
             <button
               type="button"
@@ -223,7 +223,7 @@ export function LogAnalyzerModal() {
               }`}
             >
               <AlertCircle className="w-3 h-3 text-rose-400" />
-              Hatalar ({logAnalysis?.errorCount ?? 0})
+              {t("Hatalar ({0})", logAnalysis?.errorCount ?? 0)}
             </button>
             <button
               type="button"
@@ -235,13 +235,13 @@ export function LogAnalyzerModal() {
               }`}
             >
               <AlertTriangle className="w-3 h-3 text-amber-400" />
-              Uyarılar ({logAnalysis?.warningCount ?? 0})
+              {t("Uyarılar ({0})", logAnalysis?.warningCount ?? 0)}
             </button>
           </div>
 
           {logAnalysis?.exists && (
             <span className="text-[11px] font-mono text-zinc-500">
-              {logAnalysis.totalLines.toLocaleString("tr-TR")} satır
+              {t("{0} satır", logAnalysis.totalLines.toLocaleString(getLocale()))}
             </span>
           )}
         </div>
@@ -252,14 +252,14 @@ export function LogAnalyzerModal() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Hata, stack trace veya mod ara..."
+            placeholder={t("Hata, stack trace veya mod ara...")}
             className="w-full h-7 pl-8 pr-6 rounded-md bg-[#0d0d12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Aramayı temizle"
+              aria-label={t("Aramayı temizle")}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
             >
               <X className="w-3.5 h-3.5" />
@@ -273,18 +273,16 @@ export function LogAnalyzerModal() {
         {isAnalyzingLog ? (
           <div className="h-full flex flex-col items-center justify-center gap-2 text-zinc-400 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin text-amber-400" />
-            <span>Player.log analiz ediliyor...</span>
+            <span>{t("Player.log analiz ediliyor...")}</span>
           </div>
         ) : !logAnalysis?.exists ? (
           <div className="h-full flex flex-col items-center justify-center gap-2 text-center p-6 text-zinc-400 text-xs">
             <FileSearch className="w-8 h-8 text-zinc-600" />
             <p className="font-medium text-zinc-200">
-              Player.log dosyası bulunamadı
+              {t("Player.log dosyası bulunamadı")}
             </p>
             <p className="text-zinc-500 max-w-md leading-relaxed">
-              RimWorld henüz çalıştırılmamış olabilir veya yapılandırma yolu
-              farklı bir klasörde olabilir. &ldquo;Farklı Log Seç&rdquo; ile
-              manuel dosya seçebilirsiniz.
+              {t("RimWorld henüz çalıştırılmamış olabilir veya yapılandırma yolu farklı bir klasörde olabilir. “Farklı Log Seç” ile manuel dosya seçebilirsiniz.")}
             </p>
           </div>
         ) : filteredEntries.length === 0 ? (
@@ -292,8 +290,8 @@ export function LogAnalyzerModal() {
             <CheckCircle2 className="w-7 h-7 text-emerald-500/80" />
             <span>
               {query
-                ? "Arama filtresiyle eşleşen log kaydı bulunamadı."
-                : "Bu kategoride hata veya uyarı bulunmadı."}
+                ? t("Arama filtresiyle eşleşen log kaydı bulunamadı.")
+                : t("Bu kategoride hata veya uyarı bulunmadı.")}
             </span>
           </div>
         ) : (
@@ -345,7 +343,7 @@ export function LogAnalyzerModal() {
                         focusModByPackageId(entry.matchedPackageId!);
                         setOpen(false);
                       }}
-                      title={`Modu incele: ${entry.matchedPackageId}`}
+                      title={t("Modu incele: {0}", entry.matchedPackageId)}
                       className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px] font-medium transition-colors"
                     >
                       <Package className="w-3 h-3" />
@@ -374,7 +372,7 @@ export function LogAnalyzerModal() {
           onClick={() => setOpen(false)}
           className="px-4 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
         >
-          Kapat
+          {t("Kapat")}
         </button>
       </div>
     </dialog>

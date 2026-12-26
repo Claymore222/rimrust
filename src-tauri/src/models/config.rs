@@ -59,6 +59,9 @@ pub struct AppSettings {
     pub mod_colors: HashMap<String, String>,
     #[serde(default)]
     pub steamcmd_path: Option<String>,
+    /// UI language (`tr` or `en`). `None` follows the system language.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -70,6 +73,42 @@ impl Default for AppSettings {
             launch_via_steam: false,
             mod_colors: HashMap::new(),
             steamcmd_path: None,
+            language: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A field without a serde default would reset the settings of everyone who updates.
+    #[test]
+    fn settings_saved_before_the_language_option_still_load() {
+        let old = r##"{
+            "paths": { "gameDir": "C:/RimWorld", "configDir": "C:/Config" },
+            "useCommunityRules": false,
+            "launchArgs": ["-quicktest"],
+            "launchViaSteam": true,
+            "modColors": { "a.alpha": "#f59e0b" },
+            "steamcmdPath": null
+        }"##;
+        let settings: AppSettings = serde_json::from_str(old).unwrap();
+        assert_eq!(settings.language, None);
+        assert_eq!(settings.paths.game_dir.as_deref(), Some("C:/RimWorld"));
+        assert!(!settings.use_community_rules);
+        assert_eq!(settings.launch_args, ["-quicktest"]);
+        assert!(settings.launch_via_steam);
+        assert_eq!(settings.mod_colors["a.alpha"], "#f59e0b");
+    }
+
+    #[test]
+    fn language_is_saved_and_loaded() {
+        let settings = AppSettings {
+            language: Some("en".to_string()),
+            ..AppSettings::default()
+        };
+        let json = serde_json::to_string(&settings).unwrap();
+        assert_eq!(serde_json::from_str::<AppSettings>(&json).unwrap(), settings);
     }
 }

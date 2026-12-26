@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import {
   ArrowDownUp,
   FileSearch,
@@ -29,6 +30,7 @@ export function ActionSidebar({
   onOpenTools,
   onLaunchGame,
 }: ActionSidebarProps) {
+  const t = useT();
   const isDirty = useModStore(selectIsDirty);
   const isScanning = useModStore((s) => s.isScanning);
   const isSaving = useModStore((s) => s.isSaving);
@@ -50,7 +52,7 @@ export function ActionSidebar({
     <aside className="w-[164px] shrink-0 bg-[#131318] border-l border-zinc-800/70 px-2.5 py-3 flex flex-col justify-between gap-3">
       <div className="space-y-1">
         <div className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-          Liste
+          {t("Liste")}
         </div>
 
         {/* Save — primary amber ONLY when dirty */}
@@ -58,7 +60,7 @@ export function ActionSidebar({
           type="button"
           onClick={() => void saveModsConfig()}
           disabled={isSaving}
-          title="ModsConfig.xml dosyasına kaydet (Ctrl+S)"
+          title={t("ModsConfig.xml dosyasına kaydet (Ctrl+S)")}
           className={`w-full flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors disabled:opacity-50 ${
             isDirty
               ? "bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold"
@@ -71,7 +73,7 @@ export function ActionSidebar({
                 isDirty ? "text-zinc-950" : "text-zinc-400"
               }`}
             />
-            <span>{isSaving ? "Kaydediliyor" : "Kaydet"}</span>
+            <span>{isSaving ? t("Kaydediliyor") : t("Kaydet")}</span>
           </span>
           <span
             className={`text-[10px] font-mono ${
@@ -88,8 +90,8 @@ export function ActionSidebar({
           disabled={isSorting || activeCount <= 1}
           title={
             useCommunityRules
-              ? "Bağımlılıklar + Topluluk Kuralları ile otomatik sırala"
-              : "Sadece mod About.xml kuralları ile otomatik sırala"
+              ? t("Bağımlılıklar + Topluluk Kuralları ile otomatik sırala")
+              : t("Sadece mod About.xml kuralları ile otomatik sırala")
           }
           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
         >
@@ -98,14 +100,14 @@ export function ActionSidebar({
               isSorting ? "animate-pulse text-amber-400" : ""
             }`}
           />
-          <span>{isSorting ? "Sıralanıyor..." : "Sırala"}</span>
+          <span>{isSorting ? t("Sıralanıyor...") : t("Sırala")}</span>
         </button>
 
         <button
           type="button"
           onClick={onRefresh}
           disabled={isScanning}
-          title="Mod klasörlerini yeniden tara"
+          title={t("Mod klasörlerini yeniden tara")}
           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-45 disabled:hover:bg-transparent transition-colors"
         >
           <RefreshCw
@@ -113,47 +115,47 @@ export function ActionSidebar({
               isScanning ? "animate-spin text-amber-400" : ""
             }`}
           />
-          <span>Yenile</span>
+          <span>{t("Yenile")}</span>
         </button>
 
         <button
           type="button"
           onClick={restoreSaved}
           disabled={!isDirty}
-          title="Son kaydedilen ModsConfig.xml durumuna geri dön"
+          title={t("Son kaydedilen ModsConfig.xml durumuna geri dön")}
           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-          <span>Geri Yükle</span>
+          <span>{t("Geri Yükle")}</span>
         </button>
 
         <button
           type="button"
           onClick={clearToCore}
           disabled={activeCount === 0}
-          title="Yalnızca Core ve resmi DLC'leri aktif bırak"
+          title={t("Yalnızca Core ve resmi DLC'leri aktif bırak")}
           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
         >
           <Trash2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Temizle</span>
+          <span>{t("Temizle")}</span>
         </button>
 
         <div className="my-2.5 border-t border-zinc-800/60" />
 
         <div className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-          Araçlar
+          {t("Araçlar")}
         </div>
 
         <button
           type="button"
           onClick={onOpenProfiles}
           disabled={!onOpenProfiles}
-          title="Mod Profilleri ve RimPy XML İçe/Dışa Aktarma"
+          title={t("Mod Profilleri ve RimPy XML İçe/Dışa Aktarma")}
           className="w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-40 transition-colors"
         >
           <span className="flex items-center gap-2">
             <Layers className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            <span>Profiller</span>
+            <span>{t("Profiller")}</span>
           </span>
           {profilesCount > 0 && (
             <span className="text-[10px] font-mono text-zinc-500">
@@ -166,22 +168,22 @@ export function ActionSidebar({
           type="button"
           onClick={onOpenLogAnalyzer}
           disabled={!onOpenLogAnalyzer}
-          title="Player.log Hata Analizcisi"
+          title={t("Player.log Hata Analizcisi")}
           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-40 transition-colors"
         >
           <FileSearch className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-          <span>Log İncele</span>
+          <span>{t("Log İncele")}</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenTools}
           disabled={!onOpenTools}
-          title="DDS Doku Optimizasyonu (todds) ve Artık Config Temizleyici"
+          title={t("DDS Doku Optimizasyonu (todds) ve Artık Config Temizleyici")}
           className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-40 transition-colors"
         >
           <Wrench className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-          <span>Araçlar</span>
+          <span>{t("Araçlar")}</span>
         </button>
       </div>
 
@@ -191,7 +193,7 @@ export function ActionSidebar({
           type="button"
           onClick={onLaunchGame}
           disabled={!onLaunchGame || isLaunchingGame}
-          title="RimWorld'ü başlat"
+          title={t("RimWorld'ü başlat")}
           className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs font-semibold bg-emerald-600/90 hover:bg-emerald-500 text-zinc-950 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {isLaunchingGame ? (
@@ -199,7 +201,7 @@ export function ActionSidebar({
           ) : (
             <Play className="w-3.5 h-3.5 fill-current shrink-0" />
           )}
-          <span>{isLaunchingGame ? "Başlatılıyor..." : "Oyunu Başlat"}</span>
+          <span>{isLaunchingGame ? t("Başlatılıyor...") : t("Oyunu Başlat")}</span>
         </button>
       </div>
     </aside>

@@ -1,3 +1,4 @@
+import { useT, type MessageKey } from "../../i18n";
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -22,7 +23,7 @@ type QueueFilter = "all" | "active" | "done" | "error";
 
 const STATUS_META: Record<
   DownloadItemStatus,
-  { label: string; badgeClass: string }
+  { label: MessageKey; badgeClass: string }
 > = {
   queued: {
     label: "Sırada",
@@ -45,7 +46,7 @@ const STATUS_META: Record<
     badgeClass: "bg-rose-500/15 text-rose-300",
   },
   cancelled: {
-    label: "İptal",
+    label: "İptal Edildi",
     badgeClass: "bg-zinc-800/80 text-zinc-400",
   },
 };
@@ -89,6 +90,7 @@ function formatLogTime(ts: number): string {
 }
 
 export function DownloadsTabView() {
+  const t = useT();
   const jobs = useDownloadStore((s) => s.jobs);
   const jobOrder = useDownloadStore((s) => s.jobOrder);
   const logs = useDownloadStore((s) => s.logs);
@@ -212,9 +214,9 @@ export function DownloadsTabView() {
         .map((l) => `[${formatLogTime(l.ts)}] ${l.line}`)
         .join("\n");
       await navigator.clipboard.writeText(text);
-      showToast("success", `${logs.length} konsol satırı panoya kopyalandı.`, 2600);
+      showToast("success", t("{0} konsol satırı panoya kopyalandı.", logs.length), 2600);
     } catch {
-      showToast("error", "Konsol çıktısı panoya kopyalanamadı.");
+      showToast("error", t("Konsol çıktısı panoya kopyalanamadı."));
     }
   };
 
@@ -226,11 +228,11 @@ export function DownloadsTabView() {
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-sm font-semibold text-zinc-100">
-                İndirmeler &amp; SteamCMD Konsolu
+                {t("İndirmeler & SteamCMD Konsolu")}
               </h1>
               {elapsedMs !== null && (
                 <span
-                  title="Geçen süre"
+                  title={t("Geçen süre")}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800/80 font-mono text-[11px] text-zinc-300 tabular-nums"
                 >
                   <Clock className="w-3 h-3 text-zinc-400" />
@@ -244,8 +246,7 @@ export function DownloadsTabView() {
                 <strong className="text-emerald-400/90 font-mono">
                   {stats.done}
                 </strong>{" "}
-                / <strong className="text-zinc-300 font-mono">{stats.total}</strong>{" "}
-                tamamlandı
+                / <strong className="text-zinc-300 font-mono">{stats.total}</strong>{" "}{t("tamamlandı")}
               </span>
               <span>•</span>
               <span
@@ -257,17 +258,15 @@ export function DownloadsTabView() {
               >
                 <strong className="font-mono">
                   {stats.downloading + stats.installing}
-                </strong>{" "}
-                indiriliyor
+                </strong>{" "}{t("indiriliyor")}
               </span>
               <span>•</span>
               <span>
-                <strong className="text-zinc-300 font-mono">{stats.queued}</strong>{" "}
-                sırada
+                <strong className="text-zinc-300 font-mono">{stats.queued}</strong>{" "}{t("sırada")}
               </span>
               <span>•</span>
               <span className={stats.error > 0 ? "text-rose-400" : "text-zinc-500"}>
-                <strong className="font-mono">{stats.error}</strong> hata
+                <strong className="font-mono">{stats.error}</strong>{" "}{t("hata")}
               </span>
             </div>
           </div>
@@ -280,7 +279,7 @@ export function DownloadsTabView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 transition-colors"
               >
                 <Ban className="w-3.5 h-3.5" />
-                <span>İptal Et</span>
+                <span>{t("İptal Et")}</span>
               </button>
             )}
 
@@ -291,7 +290,7 @@ export function DownloadsTabView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
               >
                 <Eraser className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Tamamlananları Temizle</span>
+                <span>{t("Tamamlananları Temizle")}</span>
               </button>
             )}
           </div>
@@ -306,8 +305,8 @@ export function DownloadsTabView() {
                   <>
                     <span className="text-zinc-500">
                       {currentActiveJob.status === "installing"
-                        ? "Şu an kuruluyor: "
-                        : "Şu an indiriliyor: "}
+                        ? t("Şu an kuruluyor:")
+                        : t("Şu an indiriliyor:")}{" "}
                     </span>
                     <strong className="text-zinc-200 font-medium">
                       {currentActiveJob.title ??
@@ -315,9 +314,9 @@ export function DownloadsTabView() {
                     </strong>
                   </>
                 ) : isDownloading ? (
-                  "SteamCMD hazırlanıyor..."
+                  t("SteamCMD hazırlanıyor...")
                 ) : (
-                  "İndirme kuyruğu tamamlandı."
+                  t("İndirme kuyruğu tamamlandı.")
                 )}
               </span>
 
@@ -349,13 +348,13 @@ export function DownloadsTabView() {
             <div className="flex items-center gap-1 flex-wrap">
               {(
                 [
-                  { id: "all", label: `Tümü (${stats.total})` },
+                  { id: "all", label: t("Tümü ({0})", stats.total) },
                   {
                     id: "active",
-                    label: `Aktif & Sırada (${stats.activeAndQueued})`,
+                    label: t("Aktif & Sırada ({0})", stats.activeAndQueued),
                   },
-                  { id: "done", label: `Tamamlandı (${stats.done})` },
-                  { id: "error", label: `Hatalı (${stats.error})` },
+                  { id: "done", label: t("Tamamlandı ({0})", stats.done) },
+                  { id: "error", label: t("Hatalı ({0})", stats.error) },
                 ] as { id: QueueFilter; label: string }[]
               ).map((tab) => (
                 <button
@@ -379,14 +378,14 @@ export function DownloadsTabView() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Kuyrukta ara..."
+                placeholder={t("Kuyrukta ara...")}
                 className="w-full h-7 pl-7 pr-6 rounded-md bg-[#0e0e12] border border-zinc-800/80 focus:border-zinc-600 text-xs text-zinc-200 placeholder:text-zinc-600 outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  aria-label="Aramayı temizle"
+                  aria-label={t("Aramayı temizle")}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -401,12 +400,10 @@ export function DownloadsTabView() {
               <div className="h-full flex flex-col items-center justify-center text-center gap-2.5 p-8">
                 <Download className="w-8 h-8 text-zinc-700" />
                 <p className="text-xs font-medium text-zinc-400">
-                  Aktif indirme yok
+                  {t("Aktif indirme yok")}
                 </p>
                 <p className="text-[11px] text-zinc-500 max-w-sm leading-relaxed">
-                  Steam Workshop veya Güncellemeler sekmesinden mod veya
-                  koleksiyon ekleyerek indirmeleri burada canlı takip
-                  edebilirsin.
+                  {t("Steam Workshop veya Güncellemeler sekmesinden mod veya koleksiyon ekleyerek indirmeleri burada canlı takip edebilirsin.")}
                 </p>
                 <div className="flex items-center gap-2 mt-1">
                   <button
@@ -414,20 +411,20 @@ export function DownloadsTabView() {
                     onClick={() => setActiveTab("workshop")}
                     className="px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
                   >
-                    Steam Workshop&apos;a Git
+                    {t("Steam Workshop'a Git")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("updates")}
                     className="px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-800/60 hover:bg-zinc-800 text-zinc-300 transition-colors"
                   >
-                    Güncellemeleri Gör
+                    {t("Güncellemeleri Gör")}
                   </button>
                 </div>
               </div>
             ) : filteredJobs.length === 0 ? (
               <div className="h-full flex items-center justify-center p-6 text-xs text-zinc-500">
-                Bu filtreyle eşleşen indirme kaydı yok.
+                {t("Bu filtreyle eşleşen indirme kaydı yok.")}
               </div>
             ) : (
               filteredJobs.map((job) => {
@@ -470,7 +467,7 @@ export function DownloadsTabView() {
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${meta.badgeClass}`}
                         >
-                          {meta.label}
+                          {t(meta.label)}
                         </span>
                       </div>
                     </div>
@@ -509,7 +506,7 @@ export function DownloadsTabView() {
           <div className="shrink-0 px-3 py-2 bg-[#131318] border-b border-zinc-800/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
               <Terminal className="w-3.5 h-3.5 text-zinc-400" />
-              <span>SteamCMD Konsolu</span>
+              <span>{t("SteamCMD Konsolu")}</span>
               <span className="text-[10px] font-mono text-zinc-500">
                 ({logs.length})
               </span>
@@ -519,7 +516,7 @@ export function DownloadsTabView() {
               <button
                 type="button"
                 onClick={() => setAutoScroll((v) => !v)}
-                title="Yeni satır geldiğinde otomatik aşağı kaydır"
+                title={t("Yeni satır geldiğinde otomatik aşağı kaydır")}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors ${
                   autoScroll
                     ? "bg-zinc-800 text-zinc-200"
@@ -527,29 +524,29 @@ export function DownloadsTabView() {
                 }`}
               >
                 <ArrowDownToLine className="w-3 h-3" />
-                <span>Oto-Kaydır</span>
+                <span>{t("Oto-Kaydır")}</span>
               </button>
 
               <button
                 type="button"
                 disabled={logs.length === 0}
                 onClick={() => void handleCopyLogs()}
-                title="Konsol çıktısını panoya kopyala"
+                title={t("Konsol çıktısını panoya kopyala")}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-35 transition-colors"
               >
                 <Copy className="w-3 h-3" />
-                <span>Kopyala</span>
+                <span>{t("Kopyala")}</span>
               </button>
 
               <button
                 type="button"
                 disabled={logs.length === 0}
                 onClick={clearLogs}
-                title="Konsolu temizle"
+                title={t("Konsolu temizle")}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-35 transition-colors"
               >
                 <Trash2 className="w-3 h-3" />
-                <span>Temizle</span>
+                <span>{t("Temizle")}</span>
               </button>
             </div>
           </div>
@@ -557,8 +554,7 @@ export function DownloadsTabView() {
           <div className="flex-1 min-h-0 overflow-y-auto p-3 font-mono text-[11px] leading-relaxed select-text space-y-0.5">
             {logs.length === 0 ? (
               <div className="text-zinc-600 italic">
-                SteamCMD çıktısı indirme başladığında burada canlı olarak
-                görüntülenecek...
+                {t("SteamCMD çıktısı indirme başladığında burada canlı olarak görüntülenecek...")}
               </div>
             ) : (
               logs.map((entry) => (

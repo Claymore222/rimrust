@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod core;
 pub mod error;
+pub mod i18n;
 pub mod models;
 pub mod state;
 
@@ -144,6 +145,7 @@ pub fn run() {
             commands::scan_mods,
             commands::delete_mod,
             commands::save_mods_config,
+            commands::set_language,
             commands::load_settings,
             commands::save_settings,
             commands::validate_mods,

@@ -10,6 +10,7 @@ pub enum IssueSeverity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum IssueKind {
+    MissingMod,
     MissingDependency,
     IncompatibleMod,
     VersionMismatch,

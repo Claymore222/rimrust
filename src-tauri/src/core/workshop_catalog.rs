@@ -1,3 +1,4 @@
+use crate::tr;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Write;
@@ -246,7 +247,11 @@ struct RawSteamDbEntry {
 pub fn parse_steamdb_json(raw_bytes: &[u8]) -> Result<(Option<u64>, Vec<CatalogModEntry>), AppError> {
     let slice = raw_bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(raw_bytes);
     let parsed: RawSteamDb = serde_json::from_slice(slice)
-        .map_err(|e| AppError::InvalidConfig(format!("Failed to parse steamDB.json: {}", e)))?;
+        .map_err(|e| AppError::InvalidConfig(tr!(
+            "steamDB.json okunamadı: {}",
+            "Failed to parse steamDB.json: {}",
+            e
+        )))?;
 
     let mut entries: Vec<(u64, CatalogModEntry)> = Vec::with_capacity(parsed.database.len());
 
@@ -462,7 +467,11 @@ pub fn load_cached_catalog(cache_path: &Path) -> Result<Option<CatalogIndex>, Ap
 
     let bytes = std::fs::read(cache_path)?;
     let cached: CompactCatalogCache = serde_json::from_slice(&bytes)
-        .map_err(|e| AppError::InvalidConfig(format!("Corrupt catalog cache: {}", e)))?;
+        .map_err(|e| AppError::InvalidConfig(tr!(
+            "Katalog önbelleği bozuk: {}",
+            "Corrupt catalog cache: {}",
+            e
+        )))?;
 
     Ok(Some(CatalogIndex::from_entries(
         cached.db_version,

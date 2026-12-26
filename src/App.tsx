@@ -5,6 +5,7 @@ import { ActionSidebar } from "./components/mods/ActionSidebar";
 import { IssuesDrawer } from "./components/mods/IssuesDrawer";
 import { ModDetailsPanel } from "./components/mods/ModDetailsPanel";
 import { ModListsPanel } from "./components/mods/ModListsPanel";
+import { useLanguageStore } from "./i18n";
 import * as tauriApi from "./services/tauriApi";
 import { useAppUpdateStore } from "./store/useAppUpdateStore";
 import { useDownloadStore } from "./store/useDownloadStore";
@@ -148,6 +149,19 @@ export default function App() {
     scanMods,
     setSettingsOpen,
   ]);
+
+  // Issue and About.xml warning texts come from the backend: scan again in the new language
+  useEffect(
+    () =>
+      useLanguageStore.subscribe((state, prev) => {
+        if (state.language === prev.language) return;
+        const { mods, scanMods: rescan } = useModStore.getState();
+        if (mods.length > 0) {
+          void rescan(useSettingsStore.getState().settings.paths);
+        }
+      }),
+    [],
+  );
 
   // Subscribe to Steam Workshop / SteamCMD backend events
   useEffect(() => {
