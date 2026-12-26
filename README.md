@@ -1,81 +1,181 @@
-# RimRust
+<p align="center">
+  <img src="docs/images/logo.png" width="96" height="96" alt="RimRust logosu">
+</p>
 
-A fast, lightweight, open-source cross-platform **RimWorld Mod Manager** built with **Tauri v2, Rust, and React/TypeScript**.
+<h1 align="center">RimRust</h1>
 
-Designed as a modern native alternative to RimPy (~3 MB Windows installer, sub-second scanning for 300+ mods), supporting **Steam, Epic Games Store, GOG, and standalone** RimWorld installations.
+<p align="center">
+  <b>RimWorld</b> için hızlı ve hafif mod yöneticisi: modlarını sırala, sorunlarını gör, Workshop'tan indir,
+  güvenle güncelle. <b>Steam, Epic Games ve GOG</b> sürümleriyle çalışır, Steam hesabı istemez.
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/Claymore222/rimrust/releases/latest"><img src="https://img.shields.io/github/v/release/Claymore222/rimrust?label=s%C3%BCr%C3%BCm&color=D97706" alt="Son sürüm"></a>
+  <a href="https://github.com/Claymore222/rimrust/releases"><img src="https://img.shields.io/github/downloads/Claymore222/rimrust/total?label=indirme&color=D97706" alt="İndirme sayısı"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-0F1624" alt="Windows, macOS ve Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Claymore222/rimrust?label=lisans&color=0F1624" alt="Lisans"></a>
+</p>
 
-## Download & Installation
+<p align="center">
+  <a href="https://github.com/Claymore222/rimrust/releases/latest"><b>Son sürümü indir</b></a>
+  &nbsp;·&nbsp;
+  <a href="#kurulum">Kurulum</a>
+  &nbsp;·&nbsp;
+  <a href="#neler-yapabilirsin">Özellikler</a>
+  &nbsp;·&nbsp;
+  <a href="#sık-sorulanlar">Sık sorulanlar</a>
+  &nbsp;·&nbsp;
+  <a href="README.en.md">English</a>
+</p>
 
-Download the latest release from the [**GitHub Releases**](https://github.com/Claymore222/rimrust/releases/latest) page:
-
-| Platform | Recommended File | Notes |
-| :--- | :--- | :--- |
-| **Windows (64-bit)** | **`RimRust_x.x.x_x64-setup.exe`** | Recommended NSIS installer (~3 MB). Installs per-user, no admin required, supports automatic in-app updates. *(Alternatively, `RimRust_x.x.x_x64_en-US.msi` for standard Windows Installer.)* |
-| **macOS (Apple Silicon — M1/M2/M3/M4)** | **`RimRust_x.x.x_aarch64.dmg`** | Drag RimRust into Applications. Supports automatic in-app updates. |
-| **macOS (Intel)** | **`RimRust_x.x.x_x64.dmg`** | For Intel-based Macs. Supports automatic in-app updates. |
-| **Linux (Ubuntu / Debian)** | **`RimRust_x.x.x_amd64.deb`** | Native Debian/Ubuntu package. |
-| **Linux (Universal)** | **`RimRust_x.x.x_amd64.AppImage`** | Portable executable for any Linux distro (`chmod +x` and run). Supports automatic in-app updates. |
-
-> **Note:** Files ending in `.sig`, `.app.tar.gz`, and `latest.json` are signed updater metadata used automatically by RimRust's built-in updater — you do **not** need to download them manually.
-
----
-
-## Key Features
-
-- **Fast Parallel Scanning & Safe Config Writes**
-  - Multi-threaded `About.xml` scanner (`rayon`) with tolerant event-based XML parsing (a single malformed mod never breaks scanning).
-  - Auto-detects RimWorld across Steam libraries (`libraryfolders.vdf` + Windows Registry + Linux Flatpak), Epic Games Launcher manifests, and GOG/standalone folders.
-  - Safe atomic `ModsConfig.xml` writes that strictly preserve `<version>` and `<knownExpansions>`, creating `.bak` backups and a 20-entry snapshot history with `+ / -` diff restore.
-- **Tiered Auto-Sorting & 6-Type Conflict Validation**
-  - `petgraph` 4-tier topological sorter (`Harmony / loadTop` → `Core & Official DLCs` → `Standard Mods` → `loadBottom`) with deterministic alphabetical tie-breaking and automatic cycle breaking.
-  - Supports **RimSort Community Rules Database** + personal **Custom User Sorting Rules** (`loadAfter`, `loadBefore`, `loadTop`, `loadBottom`).
-  - Live conflict detection for missing dependencies (with 1-click activate or SteamCMD download), incompatible mods, version mismatches, load order violations, cycles, and duplicate `packageId`s.
-- **Embedded Steam Workshop Tab & Live SteamCMD Engine**
-  - Same-window isolated Steam Workshop browser tab (strictly zero Tauri IPC permissions on remote content) with live mod/collection detection and 1-click Turkish translation search.
-  - Anonymous batch SteamCMD downloader with real-time per-mod parallel installation, live side-by-side queue + console, retry, cancellation, and safe mod deletion.
-- **Version-Aware Safe Mod Updates & 1-Click Rollback**
-  - Dedicated **Updates** tab comparing local versions against Steam Workshop version tags (`1.5`, `1.6`, `1.7`, etc.) so you can safely update only mods compatible with your current RimWorld version.
-  - Automatic pre-update backup snapshots with 1-click rollback.
-- **Profiles, `.rws` Save Import, `todds` DDS Optimizer & `Player.log` Analyzer**
-  - Manage mod profiles, import/export RimPy/RimSort XML lists, and extract mod lists directly from RimWorld `.rws` save files in milliseconds.
-  - Built-in `todds` DDS texture converter (optional on-demand download) and orphan `Config/Mod_*.xml` cleaner.
-  - `Player.log` error/exception analyzer matching stack traces back to installed mods.
-  - Built-in signed auto-updater via GitHub Releases (`tauri-plugin-updater`).
+<p align="center">
+  <img src="docs/screenshots/mods.png" width="900" alt="Mod Yöneticisi: solda mod ayrıntıları, ortada pasif ve aktif modlar, sağda işlemler">
+</p>
 
 ---
 
-## Development
+## Neler yapabilirsin
 
-### Prerequisites
-- [Node.js](https://nodejs.org/) 20+
-- [Rust](https://www.rust-lang.org/tools/install) (stable toolchain)
-- Tauri v2 OS prerequisites ([Windows / Linux / macOS guide](https://v2.tauri.app/start/prerequisites/))
+| | |
+|---|---|
+| **Tek tıkla sıralama** | Harmony, Core, DLC'ler ve modlar doğru sıraya girer. Modların kendi kuralları, RimSort topluluk kuralları ve senin yazdığın kurallar birlikte uygulanır. |
+| **Sorunları oyundan önce gör** | Eksik bağımlılık, uyumsuz mod, yanlış sürüm, hatalı sıra, bağımlılık döngüsü ve çift kurulu modlar işaretlenir. |
+| **Workshop kataloğu** | 50.000'den fazla Workshop kaydında anında ara; sürüme ve türe göre süz, bağımlılıklarıyla birlikte indir. |
+| **Steam'siz indirme** | Modlar ve koleksiyonlar SteamCMD ile anonim iner. Kuyruğu ve konsolu canlı izler, hata alanları yeniden denersin. |
+| **Güvenli güncelleme** | Güncellemenin oyun sürümünle uyumlu olup olmadığını baştan görürsün. Eski sürüm yedeklenir, tek tıkla geri dönersin. |
+| **Profiller** | Her koloni için ayrı mod listesi tut. RimPy ve RimSort listelerini ya da doğrudan bir `.rws` kayıt dosyasındaki modları içe aktar. |
+| **Kayıt geçmişi** | Son 20 mod listen saklanır; neyin eklenip çıktığını görüp eskisine dönebilirsin. |
+| **Log inceleme** | `Player.log` içindeki hataları bulur ve hangi moddan gelmiş olabileceğini gösterir. |
+| **Bakım araçları** | Mod dokularını `todds` ile DDS'e çevirir, silinmiş modlardan kalan ayar dosyalarını temizler. |
+| **Türkçe ve İngilizce** | Arayüz sistem dilinle açılır, Ayarlar'dan değiştirebilirsin (v0.1.2'den sonraki sürümlerde). |
+| **Türkçe çeviri arama** | Seçtiğin modun Türkçe çevirisini Workshop'ta tek tıkla arar. |
+| **Kendini günceller** | Yeni sürümü haber verir; sen onaylayınca imzası doğrulanır ve kurulur. |
 
-### Commands
+## Ekran görüntüleri
+
+<img src="docs/screenshots/catalog.png" alt="Workshop kataloğu: arama sonuçları ve seçili modun ayrıntıları">
+<sub>Workshop kataloğu: sürüm filtresi, bağımlılıklar, tek tıkla indirme</sub>
+
+<img src="docs/screenshots/updates.png" alt="Mod güncellemeleri: uyumlu ve riskli güncellemeler">
+<sub>Güncellemeler: uyumlu olanlar ayrı, yedeği olan modlarda "Eski Sürüme Dön"</sub>
+
+<img src="docs/screenshots/profiles.png" alt="Mod profilleri ve içe aktarma">
+<sub>Profiller, içe ve dışa aktarma</sub>
+
+> Görüntüler örnek verilerle hazırlandı. Mod kapak görselleri yapımcılarına ait olduğu için burada yok; uygulamada görünürler.
+
+## Kurulum
+
+[Son sürüm sayfasından](https://github.com/Claymore222/rimrust/releases/latest) sistemine uygun dosyayı indir:
+
+| Sistem | Dosya |
+|---|---|
+| **Windows 10 / 11** | `RimRust_x.x.x_x64-setup.exe` (yaklaşık 3 MB, yönetici izni istemez) |
+| **macOS, Intel** | `RimRust_x.x.x_x64.dmg` |
+| **macOS, Apple Silicon** | `RimRust_x.x.x_aarch64.dmg` |
+| **Ubuntu / Debian** | `RimRust_x.x.x_amd64.deb` |
+| **Diğer Linux** | `RimRust_x.x.x_amd64.AppImage` (`chmod +x` ile çalıştırılabilir yap) |
+
+> [!NOTE]
+> Apple Silicon dosyası v0.1.2'de yok. Yeni sürüm çıkana kadar [v0.1.1](https://github.com/Claymore222/rimrust/releases/tag/v0.1.1)'i kullanabilirsin.
+
+1. Dosyayı çalıştır. Windows "bilgisayarınızı korudu" uyarısı gösterirse **Ek bilgi** → **Yine de çalıştır** de.
+   Uyarının nedeni kurulum dosyasında Windows kod imzası olmaması.
+2. RimRust oyun, mod ve ayar klasörlerini kendisi bulur. Bulamazsa **Ayarlar**'dan seç.
+3. Modlarını aktif listeye al, **Sırala**'ya, sonra **Kaydet**'e bas (`Ctrl+S`). Hazırsın.
+
+<details>
+<summary>macOS uygulamayı açmıyorsa</summary>
+
+RimRust Apple tarafından onaylanmış bir uygulama olmadığı için macOS ilk açılışı engelleyebilir. Uygulamayı
+Uygulamalar klasörüne taşıdıktan sonra Terminal'de şunu çalıştır:
 
 ```bash
-# Install frontend dependencies
+xattr -cr /Applications/RimRust.app
+```
+</details>
+
+## Güvenlik ve gizlilik
+
+- **Listen yedeklenir.** `ModsConfig.xml` değişmeden önce `ModsConfig.xml.bak` olarak kopyalanır. Oyun sürümü ve DLC
+  bilgilerin korunur.
+- **Silme sınırlıdır.** Yalnızca ayarladığın mod klasörlerinin içindeki modlar silinebilir; Core ve DLC'ler silinemez.
+- **Workshop sayfası ayrıdır.** Uygulama içindeki Steam sayfası RimRust'ın komutlarına erişemez.
+- **Veri toplamaz.** İnternete yalnızca Steam (mod bilgisi ve indirme) ve GitHub (katalog, topluluk kuralları,
+  `todds`, güncellemeler) için çıkar.
+- **Verilerin sende kalır.** Windows'ta `%APPDATA%\com.rimrust.app`, macOS'ta
+  `~/Library/Application Support/com.rimrust.app`, Linux'ta `~/.local/share/com.rimrust.app` ve
+  `~/.config/com.rimrust.app`.
+
+## Sık sorulanlar
+
+<details>
+<summary><b>Oyunu Epic'ten ya da GOG'dan aldım, Workshop modlarını kullanabilir miyim?</b></summary>
+
+Evet. RimRust modları SteamCMD ile indirip oyunun `Mods` klasörüne kurar. SteamCMD yoksa uygulama içinden tek tıkla
+kurulur; Steam hesabı gerekmez.
+</details>
+
+<details>
+<summary><b>RimPy ya da RimSort'tan nasıl geçerim?</b></summary>
+
+RimRust oyunun kullandığı `ModsConfig.xml`'i okur, yani şu anki listen açılışta gelir. Kayıtlı başka listelerin varsa
+**Profiller → RimPy / XML İçe Aktar** ile ekleyebilirsin.
+</details>
+
+<details>
+<summary><b>Bir güncelleme kaydımı bozdu.</b></summary>
+
+**Güncellemeler → Yedeği Olanlar** bölümünde modu bulup **Eski Sürüme Dön**'e bas. Her mod için son güncellemeden
+önceki sürüm saklanır.
+</details>
+
+<details>
+<summary><b>Mod sıram bozuldu, eskisine dönebilir miyim?</b></summary>
+
+Evet. **Profiller → Kayıt Geçmişi** bölümünde son 20 kaydın ve aralarındaki farklar durur.
+</details>
+
+<details>
+<summary><b>Oyun açılmıyor ya da hata veriyor.</b></summary>
+
+Önce sağ üstteki **Sorun** düğmesine bak. Temizse **Log İncele**, son oyun açılışındaki hataları ve ilgili olabilecek
+modları gösterir.
+</details>
+
+## Geliştirme
+
+<details>
+<summary>Derleme, test ve yayın</summary>
+
+**Yığın:** Tauri 2 · Rust · React 19 · TypeScript · Tailwind CSS 4
+
+Node.js 20+, Rust (stable) ve [Tauri'nin sistem gereksinimleri](https://v2.tauri.app/start/prerequisites/) gerekir.
+
+```bash
 npm install
-
-# Run in development mode
-npm run tauri dev
-
-# Run Rust unit + E2E integration tests
-cargo test --manifest-path src-tauri/Cargo.toml
-
-# Build production installer / binary
-npm run tauri build
+npm run tauri dev                                   # geliştirme
+npm test                                            # arayüz testleri
+cargo test --manifest-path src-tauri/Cargo.toml     # Rust testleri
+npm run tauri build                                 # kurulum dosyaları
 ```
 
----
+`vX.Y.Z` etiketi gönderilince [GitHub Actions](.github/workflows/release.yml) testleri çalıştırır, bütün sistemler
+için derler ve dosyaları Releases sayfasına yükler.
 
-## Third-Party Tools & Disclaimer
+```
+src/                    React arayüzü (components, store, services)
+src-tauri/src/core/     tarama, sıralama, doğrulama, SteamCMD, katalog, profiller
+src-tauri/src/commands/ arayüzün çağırdığı komutlar
+src-tauri/tests/        uçtan uca testler
+```
+</details>
 
-- RimRust does **not** bundle or redistribute SteamCMD or `todds` binaries. When requested by the user, they are downloaded directly from Valve's official CDN and the official [`joseasoler/todds`](https://github.com/joseasoler/todds) GitHub Releases.
-- RimWorld is a trademark of Ludeon Studios. Steam and Steam Workshop are trademarks of Valve Corporation. RimRust is an independent community project and is not affiliated with Ludeon Studios or Valve.
+## Lisans ve teşekkür
 
-## License
+[MIT](LICENSE). RimRust şu projelerden yararlanır: [RimSort](https://github.com/RimSort/RimSort) topluluk kuralları ve
+Workshop veritabanı, [todds](https://github.com/joseasoler/todds) (joseasoler). SteamCMD ve `todds` pakete dahil değildir;
+istediğinde resmî kaynaklarından indirilir.
 
-[MIT](LICENSE)
+<sub>RimRust bağımsız bir topluluk projesidir; Ludeon Studios ya da Valve ile bağlantılı değildir. RimWorld, Ludeon
+Studios'un; Steam ve Steam Workshop, Valve Corporation'ın ticari markalarıdır.</sub>
