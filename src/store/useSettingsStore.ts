@@ -4,6 +4,7 @@ import type { AppPaths, AppSettings, DetectedPaths } from "../types/settings";
 import type { CommunityRulesStatus } from "../types/validation";
 import {
   getSystemLanguage,
+  normalizeLanguage,
   setActiveLanguage,
   type Language,
 } from "../i18n";
@@ -26,7 +27,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 /** Backend first: messages requested after the switch must already be in the new language. */
 async function applyLanguage(language: Language | null): Promise<void> {
-  const active = language ?? getSystemLanguage();
+  const active = normalizeLanguage(language) ?? getSystemLanguage();
   try {
     await tauriApi.setLanguage(active);
   } catch {
@@ -89,6 +90,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
                 ...loadedRes.value.paths,
               },
               modColors: loadedRes.value.modColors ?? {},
+              language: normalizeLanguage(loadedRes.value.language),
             }
           : DEFAULT_SETTINGS;
 

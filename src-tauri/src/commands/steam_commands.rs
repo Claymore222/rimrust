@@ -193,26 +193,33 @@ pub async fn enqueue_workshop_downloads(
     }
 
     let cancel_slot = state.download_cancel.clone();
+    let exec_lock = state.download_exec_lock.clone();
     let local_mods_dir = PathBuf::from(local_mods_dir_str);
 
     tauri::async_runtime::spawn(async move {
-        let result = steamcmd::download_workshop_items(
-            app.clone(),
-            workshop_ids,
-            local_mods_dir,
-            custom_steamcmd_path,
-            cancel_token,
-        )
-        .await;
+        // Serialize SteamCMD executions so a newly started batch waits for any
+        // recently-cancelled SteamCMD process to terminate before touching staging.
+        let _exec_guard = exec_lock.lock().await;
 
-        if let Err(err) = result {
-            let _ = app.emit(
-                steamcmd::EVENT_STEAMCMD_LOG,
-                SteamCmdLogEvent {
-                    line: format!("SteamCMD download batch failed: {}", err),
-                    level: SteamCmdLogLevel::Error,
-                },
-            );
+        if !cancel_token.is_cancelled() {
+            let result = steamcmd::download_workshop_items(
+                app.clone(),
+                workshop_ids,
+                local_mods_dir,
+                custom_steamcmd_path,
+                cancel_token,
+            )
+            .await;
+
+            if let Err(err) = result {
+                let _ = app.emit(
+                    steamcmd::EVENT_STEAMCMD_LOG,
+                    SteamCmdLogEvent {
+                        line: format!("SteamCMD download batch failed: {}", err),
+                        level: SteamCmdLogLevel::Error,
+                    },
+                );
+            }
         }
 
         if let Ok(mut guard) = cancel_slot.lock() {

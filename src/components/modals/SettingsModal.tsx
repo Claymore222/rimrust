@@ -1,4 +1,11 @@
-import { useT, type Language, type MessageKey } from "../../i18n";
+import {
+  getLanguageLabel,
+  getSystemLanguage,
+  SUPPORTED_LANGUAGES,
+  useT,
+  type Language,
+  type MessageKey,
+} from "../../i18n";
 import { RichText } from "../../i18n/RichText";
 import {
   AlertCircle,
@@ -427,9 +434,14 @@ export function SettingsModal({ onSavedAndRescan }: SettingsModalProps) {
               }
               className="h-8 px-2.5 rounded-md bg-[#0e0e12] border border-zinc-800 focus:border-zinc-600 text-xs text-zinc-200 outline-none"
             >
-              <option value="system">{t("Sistem Dili")}</option>
-              <option value="tr">Türkçe</option>
-              <option value="en">English</option>
+              <option value="system">
+                {t("Sistem Dili")} ({getLanguageLabel(getSystemLanguage())})
+              </option>
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.label}
+                </option>
+              ))}
             </select>
           </div>
         </section>

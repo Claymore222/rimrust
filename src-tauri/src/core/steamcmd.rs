@@ -988,9 +988,107 @@ fn dir_has_entries(dir: &Path) -> bool {
             .is_some()
 }
 
-/// Performs blocking backup + cross-device move + metadata write for a single staged Workshop mod,
-/// retrying up to 3 times (150ms apart) to tolerate brief Windows file-handle release delays right
-/// after SteamCMD prints `Success. Downloaded item <ID>`.
+/// Checks whether a staged RimWorld mod folder contains a case-insensitive `About/About.xml` file.
+/// Prevents installing empty or partial skeleton folders left behind by failed SteamCMD downloads.
+fn staged_mod_has_about_xml(dir: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir()
+            && entry
+                .file_name()
+                .to_string_lossy()
+                .eq_ignore_ascii_case("about")
+        {
+            if let Ok(about_entries) = std::fs::read_dir(&path) {
+                for f in about_entries.flatten() {
+                    if f.path().is_file()
+                        && f.file_name()
+                            .to_string_lossy()
+                            .eq_ignore_ascii_case("about.xml")
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Copies `src` into a unique sibling directory next to `dst`, writes RimRust metadata into that
+/// sibling copy, and atomically swaps it into `dst` without modifying or deleting `src`.
+/// Keeping `src` intact in `steamcmd_staging` prevents breaking SteamCMD's depot cache and
+/// cross-mod chunk deduplication during batch downloads.
+fn install_dir_copy_atomic_with<FCopy>(
+    src: &Path,
+    dst: &Path,
+    workshop_id: &str,
+    downloaded_at: u64,
+    mut copy_dir: FCopy,
+) -> Result<(), AppError>
+where
+    FCopy: FnMut(&Path, &Path) -> Result<(), AppError>,
+{
+    if !src.is_dir() {
+        return Err(AppError::PathNotFound(format!(
+            "Source directory does not exist: {}",
+            clean_path_string(src)
+        )));
+    }
+
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    let incoming = unique_sibling_path(dst, "incoming")?;
+    if let Err(copy_err) = copy_dir(src, &incoming) {
+        remove_path_best_effort(&incoming);
+        return Err(copy_err);
+    }
+
+    if let Err(meta_err) = write_mod_metadata_files(&incoming, workshop_id, downloaded_at) {
+        remove_path_best_effort(&incoming);
+        return Err(meta_err);
+    }
+
+    let dst_present = dst.symlink_metadata().is_ok();
+    if !dst_present {
+        if let Err(err) = std::fs::rename(&incoming, dst) {
+            remove_path_best_effort(&incoming);
+            return Err(AppError::Io(err));
+        }
+        return Ok(());
+    }
+
+    let old_tmp = match unique_sibling_path(dst, "old") {
+        Ok(p) => p,
+        Err(err) => {
+            remove_path_best_effort(&incoming);
+            return Err(err);
+        }
+    };
+
+    if let Err(err) = std::fs::rename(dst, &old_tmp) {
+        remove_path_best_effort(&incoming);
+        return Err(AppError::Io(err));
+    }
+
+    if let Err(err) = std::fs::rename(&incoming, dst) {
+        let _ = std::fs::rename(&old_tmp, dst);
+        remove_path_best_effort(&incoming);
+        return Err(AppError::Io(err));
+    }
+
+    remove_path_best_effort(&old_tmp);
+    Ok(())
+}
+
+/// Performs blocking validation + backup + non-destructive atomic copy-swap + metadata write for a
+/// single staged Workshop mod, retrying up to 3 times (150ms apart) to tolerate brief Windows
+/// file-handle release delays right after SteamCMD prints `Success. Downloaded item <ID>`.
 fn install_staged_mod_sync(
     workshop_id: &str,
     staged_mod: &Path,
@@ -1011,6 +1109,15 @@ fn install_staged_mod_sync(
             last_err = tr!(
                 "#{} için indirilen klasör yok veya boş",
                 "Staged directory for #{} is missing or empty",
+                workshop_id
+            );
+            continue;
+        }
+
+        if !staged_mod_has_about_xml(staged_mod) {
+            last_err = tr!(
+                "#{} için indirilen klasör eksik (About/About.xml bulunamadı), eski mod korundu",
+                "Staged directory for #{} is incomplete (About/About.xml missing), existing mod was kept",
                 workshop_id
             );
             continue;
@@ -1047,9 +1154,13 @@ fn install_staged_mod_sync(
             }
         }
 
-        match write_mod_metadata_files(staged_mod, workshop_id, now)
-            .and_then(|()| move_dir_cross_device(staged_mod, dst_mod))
-        {
+        match install_dir_copy_atomic_with(
+            staged_mod,
+            dst_mod,
+            workshop_id,
+            now,
+            copy_dir_recursive,
+        ) {
             Ok(()) => return Ok(backup_notice),
             Err(err) => {
                 last_err = err.to_string();
@@ -1058,6 +1169,102 @@ fn install_staged_mod_sync(
     }
 
     Err(last_err)
+}
+
+async fn kill_process_tree(child: &mut tokio::process::Child) {
+    #[cfg(windows)]
+    if let Some(pid) = child.id() {
+        let mut tk = Command::new("taskkill");
+        tk.args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        configure_hidden_command(&mut tk);
+        let _ = tk.status().await;
+    }
+    let _ = child.kill().await;
+    let _ = child.wait().await;
+}
+
+/// Runs a lightweight `steamcmd +quit` check before downloading so any pending SteamCMD client
+/// self-update (which relaunches `steamcmd.exe` as a detached child on Windows) completes cleanly
+/// without leaving an orphaned batch download process running in the background.
+async fn ensure_steamcmd_up_to_date(
+    app: &AppHandle,
+    exe: &Path,
+    work_dir: &Path,
+    cancel_token: &CancellationToken,
+) -> Result<bool, AppError> {
+    emit_log(
+        app,
+        SteamCmdLogLevel::Info,
+        tr!(
+            "SteamCMD sürümü kontrol ediliyor...",
+            "Checking SteamCMD version...",
+        ),
+    );
+
+    let mut cmd = Command::new(exe);
+    cmd.arg("+quit")
+        .current_dir(work_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    configure_hidden_command(&mut cmd);
+
+    let mut child = cmd.spawn().map_err(|e| {
+        AppError::Process(tr!(
+            "SteamCMD başlatılamadı: {}",
+            "Failed to launch SteamCMD: {}",
+            e
+        ))
+    })?;
+
+    let (tx, mut rx) = mpsc::unbounded_channel::<(String, bool)>();
+    if let Some(stdout) = child.stdout.take() {
+        let tx_out = tx.clone();
+        tokio::spawn(async move {
+            read_chunked_lines(stdout, false, tx_out).await;
+        });
+    }
+    if let Some(stderr) = child.stderr.take() {
+        let tx_err = tx.clone();
+        tokio::spawn(async move {
+            read_chunked_lines(stderr, true, tx_err).await;
+        });
+    }
+    drop(tx);
+
+    loop {
+        tokio::select! {
+            _ = cancel_token.cancelled() => {
+                kill_process_tree(&mut child).await;
+                emit_log(app, SteamCmdLogLevel::Warn, tr!(
+                    "SteamCMD indirmesi kullanıcı tarafından iptal edildi.",
+                    "SteamCMD download cancelled by user.",
+                ));
+                return Ok(false);
+            }
+            maybe_line = rx.recv() => {
+                match maybe_line {
+                    Some((line, is_stderr)) => {
+                        let parsed = parse_steamcmd_line(&line);
+                        let level = if is_stderr && parsed.level == SteamCmdLogLevel::Info {
+                            SteamCmdLogLevel::Warn
+                        } else {
+                            parsed.level
+                        };
+                        emit_log(app, level, &line);
+                    }
+                    None => {
+                        let _ = child.wait().await;
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+    }
 }
 
 async fn install_staged_mod(
@@ -1165,6 +1372,16 @@ pub async fn download_workshop_items(
         emit_progress(&app, id, DownloadItemStatus::Queued, None, tr!("Sırada", "Queued"));
     }
 
+    if !ensure_steamcmd_up_to_date(&app, &exe, &work_dir, &cancel_token).await? {
+        for id in &clean_ids {
+            emit_progress(&app, id, DownloadItemStatus::Cancelled, None, tr!(
+                "İptal edildi",
+                "Cancelled",
+            ));
+        }
+        return Ok(());
+    }
+
     let installed_ids: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(HashSet::new()));
     let mut pending_ids = clean_ids;
     let mut last_errors: HashMap<String, String> = HashMap::new();
@@ -1264,13 +1481,14 @@ pub async fn download_workshop_items(
         let mut cancelled_mid_run = false;
         let mut in_flight: JoinSet<(String, Result<(), String>)> = JoinSet::new();
         let mut spawned_installs: HashSet<String> = HashSet::new();
+        let mut succeeded_in_run: HashSet<String> = HashSet::new();
+        let mut failed_in_run: HashSet<String> = HashSet::new();
 
         loop {
             tokio::select! {
                 _ = cancel_token.cancelled() => {
                     cancelled_mid_run = true;
-                    let _ = child.kill().await;
-                    let _ = child.wait().await;
+                    kill_process_tree(&mut child).await;
                     emit_log(&app, SteamCmdLogLevel::Warn, tr!(
                         "SteamCMD indirmesi kullanıcı tarafından iptal edildi.",
                         "SteamCMD download cancelled by user.",
@@ -1334,6 +1552,8 @@ pub async fn download_workshop_items(
                                     if current_id.as_deref() == Some(workshop_id.as_str()) {
                                         current_id = None;
                                     }
+                                    failed_in_run.remove(&workshop_id);
+                                    succeeded_in_run.insert(workshop_id.clone());
                                     let already_installed = installed_ids
                                         .lock()
                                         .unwrap_or_else(|e| e.into_inner())
@@ -1361,6 +1581,7 @@ pub async fn download_workshop_items(
                                 }
                                 SteamCmdLineAction::FailedItem { workshop_id, message } => {
                                     if let Some(id) = workshop_id.or_else(|| current_id.clone()) {
+                                        failed_in_run.insert(id.clone());
                                         last_errors.insert(id, message);
                                     }
                                 }
@@ -1407,7 +1628,8 @@ pub async fn download_workshop_items(
             return Ok(());
         }
 
-        // Post-exit fallback sweep for any items not already installed live
+        // Post-exit sweep: ONLY install items SteamCMD explicitly reported as succeeded in THIS
+        // run and that contain a valid About/About.xml. Never install failed or stale staging dirs.
         let mut next_retry_ids: Vec<String> = Vec::new();
         for id in &pending_ids {
             let already_installed = installed_ids
@@ -1419,7 +1641,10 @@ pub async fn download_workshop_items(
             }
 
             let staged_mod = workshop_stage_root.join(id);
-            if dir_has_entries(&staged_mod) {
+            if succeeded_in_run.contains(id)
+                && !failed_in_run.contains(id)
+                && staged_mod_has_about_xml(&staged_mod)
+            {
                 let dst_mod = local_mods_dir.join(id);
                 match install_staged_mod(
                     app.clone(),
@@ -1829,8 +2054,11 @@ other_setting = true
 
         let notice1 = install_staged_mod_sync(ws_id, &staged_v1, &dst_mod, Some(&backups_root), 1700000100).unwrap();
         assert!(notice1.is_none());
-        assert!(!staged_v1.exists());
+        // Staging folder must stay intact for SteamCMD's workshop cache & chunk deduplication
+        assert!(staged_v1.join("About/About.xml").is_file());
+        assert!(!staged_v1.join(".rimrust_meta.json").exists());
         assert!(dst_mod.join("About/About.xml").is_file());
+        assert!(dst_mod.join(".rimrust_meta.json").is_file());
         assert!(!backups_root.join(ws_id).exists());
 
         // 2. Update install (prior mod exists -> backup snapshot created automatically)
@@ -1975,5 +2203,78 @@ other_setting = true
             .filter(|name| name.contains(".rimrust_"))
             .collect();
         assert!(leftovers_after.is_empty(), "leftover temp dirs: {:?}", leftovers_after);
+    }
+
+    #[test]
+    fn test_install_staged_mod_rejects_skeleton_without_about_xml_and_keeps_existing_mod() {
+        let tmp = TempDir::new().unwrap();
+        let local_mods = tmp.path().join("Mods");
+        let backups_root = tmp.path().join("mod_backups");
+        let ws_id = "1319782555";
+        let dst_mod = local_mods.join(ws_id);
+
+        // Existing healthy mod
+        std::fs::create_dir_all(dst_mod.join("About")).unwrap();
+        std::fs::write(
+            dst_mod.join("About/About.xml"),
+            "<ModMetaData><name>Snap Out!</name><packageId>weilbyte.snapout</packageId></ModMetaData>",
+        )
+        .unwrap();
+
+        // Failed SteamCMD skeleton: has empty subdirs (`1.0/Assemblies`), NO About/About.xml
+        let broken_stage = tmp.path().join("broken_stage");
+        std::fs::create_dir_all(broken_stage.join("1.0/Assemblies")).unwrap();
+
+        let err = install_staged_mod_sync(ws_id, &broken_stage, &dst_mod, Some(&backups_root), 1700000700);
+        assert!(err.is_err());
+        assert!(err.unwrap_err().contains("About/About.xml"));
+
+        // Existing healthy mod must remain completely untouched, and no bogus backup created
+        assert!(std::fs::read_to_string(dst_mod.join("About/About.xml"))
+            .unwrap()
+            .contains("Snap Out!"));
+        assert!(!backups_root.join(ws_id).exists());
+    }
+
+    #[test]
+    fn test_install_dir_copy_atomic_preserves_existing_and_staging_on_copy_failure() {
+        let tmp = TempDir::new().unwrap();
+        let src = tmp.path().join("staged_mod");
+        let dst = tmp.path().join("dst_mod");
+
+        std::fs::create_dir_all(src.join("About")).unwrap();
+        std::fs::write(src.join("About/About.xml"), "<ModMetaData>v2</ModMetaData>").unwrap();
+
+        std::fs::create_dir_all(dst.join("About")).unwrap();
+        std::fs::write(dst.join("About/About.xml"), "<ModMetaData>v1</ModMetaData>").unwrap();
+
+        let failing_copy = |_from: &Path, to: &Path| -> Result<(), AppError> {
+            std::fs::create_dir_all(to)?;
+            std::fs::write(to.join("partial.bin"), "half")?;
+            Err(AppError::Io(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "simulated mid-copy error",
+            )))
+        };
+
+        let err = install_dir_copy_atomic_with(&src, &dst, "2009463077", 1700000800, failing_copy);
+        assert!(err.is_err());
+        assert_eq!(
+            std::fs::read_to_string(dst.join("About/About.xml")).unwrap(),
+            "<ModMetaData>v1</ModMetaData>"
+        );
+        assert!(src.join("About/About.xml").is_file());
+        assert!(!src.join(".rimrust_meta.json").exists());
+
+        // Succeeding atomic copy preserves src intact and installs dst with metadata
+        install_dir_copy_atomic_with(&src, &dst, "2009463077", 1700000801, copy_dir_recursive)
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dst.join("About/About.xml")).unwrap(),
+            "<ModMetaData>v2</ModMetaData>"
+        );
+        assert!(dst.join(".rimrust_meta.json").is_file());
+        assert!(src.join("About/About.xml").is_file());
+        assert!(!src.join(".rimrust_meta.json").exists());
     }
 }

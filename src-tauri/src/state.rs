@@ -22,6 +22,7 @@ pub struct RuntimeState {
 pub struct AppState {
     pub runtime: Mutex<RuntimeState>,
     pub download_cancel: Arc<Mutex<Option<(u64, CancellationToken)>>>,
+    pub download_exec_lock: Arc<tokio::sync::Mutex<()>>,
     pub download_job_seq: AtomicU64,
     pub todds_cancel: Arc<Mutex<Option<(u64, CancellationToken)>>>,
     pub todds_job_seq: AtomicU64,

@@ -59,7 +59,8 @@ pub struct AppSettings {
     pub mod_colors: HashMap<String, String>,
     #[serde(default)]
     pub steamcmd_path: Option<String>,
-    /// UI language (`tr` or `en`). `None` follows the system language.
+    /// UI language code (e.g. `tr`, `en`, `es`, `pt-BR`, `de`, `fr`, `ru`, `zh-CN`).
+    /// `None` follows the system language / region.
     #[serde(default)]
     pub language: Option<String>,
 }
@@ -104,11 +105,13 @@ mod tests {
 
     #[test]
     fn language_is_saved_and_loaded() {
-        let settings = AppSettings {
-            language: Some("en".to_string()),
-            ..AppSettings::default()
-        };
-        let json = serde_json::to_string(&settings).unwrap();
-        assert_eq!(serde_json::from_str::<AppSettings>(&json).unwrap(), settings);
+        for code in ["en", "es", "pt-BR", "de", "fr", "ru", "zh-CN"] {
+            let settings = AppSettings {
+                language: Some(code.to_string()),
+                ..AppSettings::default()
+            };
+            let json = serde_json::to_string(&settings).unwrap();
+            assert_eq!(serde_json::from_str::<AppSettings>(&json).unwrap(), settings);
+        }
     }
 }
