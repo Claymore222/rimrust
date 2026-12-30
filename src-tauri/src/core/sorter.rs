@@ -41,6 +41,32 @@ struct SortEdge {
     reason: String,
 }
 
+fn is_official_fixed(pkg_id: &str, meta: Option<&ModMetadata>) -> bool {
+    OFFICIAL_ORDER.contains(&pkg_id) || meta.is_some_and(|m| m.source == ModSource::Official)
+}
+
+fn official_order_index(pkg_id: &str) -> Option<usize> {
+    OFFICIAL_ORDER.iter().position(|&id| id == pkg_id)
+}
+
+fn tier_label(pkg_id: &str, tier: u8, meta: Option<&ModMetadata>) -> String {
+    if pkg_id == HARMONY_ID {
+        return tr!("Harmony", "Harmony");
+    }
+    if is_official_fixed(pkg_id, meta) {
+        return if pkg_id == "ludeon.rimworld" {
+            tr!("Core", "Core")
+        } else {
+            tr!("resmi DLC", "official DLC")
+        };
+    }
+    match tier {
+        0 => tr!("en üst", "loadTop"),
+        3 => tr!("en alt", "loadBottom"),
+        _ => tr!("standart", "standard"),
+    }
+}
+
 /// Computes `(tier, sub_rank)` for a mod:
 /// - Tier 0: `brrainz.harmony` (sub_rank 0), well-known top loaders (1), community `loadTop` (2)
 /// - Tier 1: Official Core & DLCs in fixed RimWorld order
@@ -212,6 +238,7 @@ pub fn sort_active_mods_with_user_rules(
 
     let mut graph: DiGraph<SortNode, SortEdge> = DiGraph::with_capacity(normalized_ids.len(), 0);
     let mut node_by_pkg: HashMap<String, NodeIndex> = HashMap::with_capacity(normalized_ids.len());
+    let mut warnings: Vec<String> = Vec::new();
 
     for pkg_id in &normalized_ids {
         let meta = meta_by_pkg.get(pkg_id).copied();
@@ -228,6 +255,41 @@ pub fn sort_active_mods_with_user_rules(
             sub_rank,
         });
         node_by_pkg.insert(pkg_id.clone(), idx);
+    }
+
+    // Warn when a user LoadTop/LoadBottom rule targets Harmony or an official Core/DLC mod
+    if let Some(rules) = user_rules {
+        for r in rules {
+            let pkg_id = r.package_id.trim().to_lowercase();
+            if !node_by_pkg.contains_key(&pkg_id) {
+                continue;
+            }
+            let meta = meta_by_pkg.get(&pkg_id).copied();
+            match r.kind {
+                UserRuleKind::LoadBottom if pkg_id == HARMONY_ID => {
+                    warnings.push(tr!(
+                        "Özel kural sabit sırayla çeliştiği için yok sayıldı: '{}' en alta sabitlenemez (Harmony her zaman en üstte yüklenir).",
+                        "Custom rule ignored due to fixed load order: '{}' cannot be pinned to bottom (Harmony always loads first).",
+                        pkg_id
+                    ));
+                }
+                UserRuleKind::LoadTop | UserRuleKind::LoadBottom
+                    if is_official_fixed(&pkg_id, meta) =>
+                {
+                    let pos_label = match r.kind {
+                        UserRuleKind::LoadTop => tr!("en üste", "to top"),
+                        UserRuleKind::LoadBottom => tr!("en alta", "to bottom"),
+                        _ => unreachable!(),
+                    };
+                    warnings.push(tr!(
+                        "Özel kural sabit sırayla çeliştiği için yok sayıldı: '{}' {} sabitlenemez (Core ve resmi DLC sırası sabittir).",
+                        "Custom rule ignored due to fixed load order: '{}' cannot be pinned {} (Core and official DLC order is fixed).",
+                        pkg_id, pos_label
+                    ));
+                }
+                _ => {}
+            }
+        }
     }
 
     // 1. Priority 3: Harmony precedes all other Tier 0 mods
@@ -420,35 +482,88 @@ pub fn sort_active_mods_with_user_rules(
                 continue;
             };
 
-            match r.kind {
-                UserRuleKind::LoadAfter => {
-                    add_or_upgrade_edge(
-                        &mut graph,
-                        target_idx,
-                        node_idx,
-                        PRIORITY_USER,
-                        tr!(
-                            "özel kural loadAfter ({}, {} modundan sonra)",
-                            "User rule loadAfter ({} after {})",
-                            pkg_id, target_id
-                        ),
-                    );
-                }
-                UserRuleKind::LoadBefore => {
-                    add_or_upgrade_edge(
-                        &mut graph,
-                        node_idx,
-                        target_idx,
-                        PRIORITY_USER,
-                        tr!(
-                            "özel kural loadBefore ({}, {} modundan önce)",
-                            "User rule loadBefore ({} before {})",
-                            pkg_id, target_id
-                        ),
-                    );
-                }
-                UserRuleKind::LoadTop | UserRuleKind::LoadBottom => {}
+            let (from_idx, to_idx, rule_desc, edge_reason) = match r.kind {
+                UserRuleKind::LoadAfter => (
+                    target_idx,
+                    node_idx,
+                    tr!(
+                        "'{}', '{}' modundan sonra",
+                        "'{}' after '{}'",
+                        pkg_id, target_id
+                    ),
+                    tr!(
+                        "özel kural loadAfter ({}, {} modundan sonra)",
+                        "User rule loadAfter ({} after {})",
+                        pkg_id, target_id
+                    ),
+                ),
+                UserRuleKind::LoadBefore => (
+                    node_idx,
+                    target_idx,
+                    tr!(
+                        "'{}', '{}' modundan önce",
+                        "'{}' before '{}'",
+                        pkg_id, target_id
+                    ),
+                    tr!(
+                        "özel kural loadBefore ({}, {} modundan önce)",
+                        "User rule loadBefore ({} before {})",
+                        pkg_id, target_id
+                    ),
+                ),
+                UserRuleKind::LoadTop | UserRuleKind::LoadBottom => continue,
+            };
+
+            if from_idx == to_idx {
+                continue;
             }
+
+            let from_pkg = graph[from_idx].package_id.clone();
+            let to_pkg = graph[to_idx].package_id.clone();
+
+            if graph[from_idx].tier > graph[to_idx].tier {
+                let from_lbl = tier_label(
+                    &from_pkg,
+                    graph[from_idx].tier,
+                    meta_by_pkg.get(&from_pkg).copied(),
+                );
+                let to_lbl = tier_label(
+                    &to_pkg,
+                    graph[to_idx].tier,
+                    meta_by_pkg.get(&to_pkg).copied(),
+                );
+                warnings.push(tr!(
+                    "Özel kural sabit sırayla çeliştiği için yok sayıldı ({}): '{}' ({}) her zaman '{}' ({}) modundan sonra yüklenir.",
+                    "Custom rule ignored due to fixed load order ({}): '{}' ({}) always loads after '{}' ({}).",
+                    rule_desc, from_pkg, from_lbl, to_pkg, to_lbl
+                ));
+                continue;
+            }
+
+            if to_pkg == HARMONY_ID {
+                warnings.push(tr!(
+                    "Özel kural sabit sırayla çeliştiği için yok sayıldı ({}): Harmony her zaman en önce yüklenir.",
+                    "Custom rule ignored due to fixed load order ({}): Harmony must always load first.",
+                    rule_desc
+                ));
+                continue;
+            }
+
+            if let (Some(from_pos), Some(to_pos)) = (
+                official_order_index(&from_pkg),
+                official_order_index(&to_pkg),
+            ) {
+                if from_pos > to_pos {
+                    warnings.push(tr!(
+                        "Özel kural sabit sırayla çeliştiği için yok sayıldı ({}): Core ve resmi DLC sırası sabittir.",
+                        "Custom rule ignored due to fixed load order ({}): Core and official DLC order is fixed.",
+                        rule_desc
+                    ));
+                    continue;
+                }
+            }
+
+            add_or_upgrade_edge(&mut graph, from_idx, to_idx, PRIORITY_USER, edge_reason);
         }
     }
 
@@ -486,7 +601,6 @@ pub fn sort_active_mods_with_user_rules(
     }
 
     let mut sorted_ids = Vec::with_capacity(node_count);
-    let mut warnings: Vec<String> = Vec::new();
 
     while sorted_ids.len() < node_count {
         let Some(min_tier) = remaining_per_tier.iter().position(|&c| c > 0) else {
@@ -850,5 +964,109 @@ mod tests {
         assert_eq!(res.sorted_ids.last().map(String::as_str), Some("mod.delta"));
         // Cycle with lower-priority community rule produces a warning without failing
         assert!(!res.warnings.is_empty());
+    }
+
+    #[test]
+    fn test_user_rules_conflicting_with_fixed_order_emit_warnings() {
+        let mods = vec![
+            make_mod("brrainz.harmony", "Harmony", ModSource::Workshop),
+            make_mod("zetrith.prepatcher", "Prepatcher", ModSource::Workshop),
+            make_mod("ludeon.rimworld", "Core", ModSource::Official),
+            make_mod("ludeon.rimworld.royalty", "Royalty", ModSource::Official),
+            make_mod("mod.alpha", "Alpha", ModSource::Local),
+            make_mod("krkr.rocketman", "RocketMan", ModSource::Workshop),
+        ];
+
+        let user_rules = vec![
+            // Standard mod before Core (cross-tier)
+            UserSortRule {
+                id: "c1".to_string(),
+                package_id: "mod.alpha".to_string(),
+                kind: UserRuleKind::LoadBefore,
+                target_package_id: Some("ludeon.rimworld".to_string()),
+                comment: None,
+            },
+            // Standard mod after loadBottom RocketMan (cross-tier)
+            UserSortRule {
+                id: "c2".to_string(),
+                package_id: "mod.alpha".to_string(),
+                kind: UserRuleKind::LoadAfter,
+                target_package_id: Some("krkr.rocketman".to_string()),
+                comment: None,
+            },
+            // LoadTop mod after standard mod (cross-tier)
+            UserSortRule {
+                id: "c3".to_string(),
+                package_id: "zetrith.prepatcher".to_string(),
+                kind: UserRuleKind::LoadAfter,
+                target_package_id: Some("mod.alpha".to_string()),
+                comment: None,
+            },
+            // Pin Harmony to bottom (fixed top)
+            UserSortRule {
+                id: "c4".to_string(),
+                package_id: "brrainz.harmony".to_string(),
+                kind: UserRuleKind::LoadBottom,
+                target_package_id: None,
+                comment: None,
+            },
+            // Pin DLC to top (fixed official tier)
+            UserSortRule {
+                id: "c5".to_string(),
+                package_id: "ludeon.rimworld.royalty".to_string(),
+                kind: UserRuleKind::LoadTop,
+                target_package_id: None,
+                comment: None,
+            },
+            // Reorder DLC before Core (fixed official order within Tier 1)
+            UserSortRule {
+                id: "c6".to_string(),
+                package_id: "ludeon.rimworld.royalty".to_string(),
+                kind: UserRuleKind::LoadBefore,
+                target_package_id: Some("ludeon.rimworld".to_string()),
+                comment: None,
+            },
+            // Put another Tier 0 mod before Harmony (fixed Harmony-first within Tier 0)
+            UserSortRule {
+                id: "c7".to_string(),
+                package_id: "zetrith.prepatcher".to_string(),
+                kind: UserRuleKind::LoadBefore,
+                target_package_id: Some("brrainz.harmony".to_string()),
+                comment: None,
+            },
+        ];
+
+        let active = vec![
+            "krkr.rocketman".to_string(),
+            "mod.alpha".to_string(),
+            "ludeon.rimworld.royalty".to_string(),
+            "ludeon.rimworld".to_string(),
+            "zetrith.prepatcher".to_string(),
+            "brrainz.harmony".to_string(),
+        ];
+
+        let res = sort_active_mods_with_user_rules(&active, &mods, None, Some(&user_rules));
+
+        // Fixed order is strictly preserved
+        assert_eq!(
+            res.sorted_ids,
+            vec![
+                "brrainz.harmony",
+                "zetrith.prepatcher",
+                "ludeon.rimworld",
+                "ludeon.rimworld.royalty",
+                "mod.alpha",
+                "krkr.rocketman",
+            ]
+        );
+        // Every single one of the 7 conflicting custom rules produced a warning
+        assert_eq!(res.warnings.len(), 7, "warnings: {:?}", res.warnings);
+        assert!(res.warnings.iter().any(|w| w.contains("mod.alpha") && w.contains("ludeon.rimworld")));
+        assert!(res.warnings.iter().any(|w| w.contains("mod.alpha") && w.contains("krkr.rocketman")));
+        assert!(res.warnings.iter().any(|w| w.contains("zetrith.prepatcher") && w.contains("mod.alpha")));
+        assert!(res.warnings.iter().any(|w| w.contains("brrainz.harmony") && w.contains("bottom")));
+        assert!(res.warnings.iter().any(|w| w.contains("ludeon.rimworld.royalty") && w.contains("top")));
+        assert!(res.warnings.iter().any(|w| w.contains("ludeon.rimworld.royalty") && w.contains("ludeon.rimworld")));
+        assert!(res.warnings.iter().any(|w| w.contains("zetrith.prepatcher") && w.contains("brrainz.harmony")));
     }
 }

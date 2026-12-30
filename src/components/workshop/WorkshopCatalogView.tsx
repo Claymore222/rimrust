@@ -32,6 +32,7 @@ import type {
 } from "../../types/steamcmd";
 import {
   formatRelativeTimestamp,
+  getNewestVersions,
   getWorkshopUrl,
   normalizeVersion,
 } from "../../utils/modUtils";
@@ -544,7 +545,7 @@ export function WorkshopCatalogView() {
                       )}
 
                       <div className="hidden md:flex items-center gap-1">
-                        {item.gameVersions.slice(0, 3).map((ver) => {
+                        {getNewestVersions(item.gameVersions, 3).map((ver) => {
                           const matchesCurrent =
                             Boolean(normGameVer) &&
                             normalizeVersion(ver) === normGameVer;
@@ -756,7 +757,7 @@ export function WorkshopCatalogView() {
                   {selectedVersions.length > 0 && (
                     <div className="flex items-center gap-1 flex-wrap pt-1 border-t border-zinc-800/70">
                       <span className="text-zinc-500 mr-1">{t("Sürümler:")}</span>
-                      {selectedVersions.map((ver) => {
+                      {getNewestVersions(selectedVersions).map((ver) => {
                         const matches =
                           Boolean(normGameVer) &&
                           normalizeVersion(ver) === normGameVer;

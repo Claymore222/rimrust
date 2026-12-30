@@ -38,8 +38,32 @@ export function normalizePkgId(id: string): string {
 export function normalizeVersion(version: string): string {
   const trimmed = version.trim();
   if (!trimmed) return "";
-  const match = trimmed.match(/^(\d+\.\d+)/);
+  const match = trimmed.match(/^v?(\d+\.\d+)/i);
   return match ? match[1] : trimmed;
+}
+
+function parseVersionParts(version: string): [number, number] {
+  const norm = normalizeVersion(version);
+  const match = norm.match(/^(\d+)\.(\d+)/);
+  if (!match) return [0, 0];
+  return [Number(match[1]), Number(match[2])];
+}
+
+/**
+ * Returns versions ordered from newest to oldest, optionally capped to `limit` items.
+ */
+export function getNewestVersions(
+  versions: string[],
+  limit?: number,
+): string[] {
+  const sorted = [...versions].sort((a, b) => {
+    const [aMaj, aMin] = parseVersionParts(a);
+    const [bMaj, bMin] = parseVersionParts(b);
+    if (bMaj !== aMaj) return bMaj - aMaj;
+    if (bMin !== aMin) return bMin - aMin;
+    return b.localeCompare(a);
+  });
+  return limit !== undefined ? sorted.slice(0, limit) : sorted;
 }
 
 export function isVersionCompatible(

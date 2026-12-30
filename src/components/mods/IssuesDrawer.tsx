@@ -348,7 +348,9 @@ export function IssuesDrawer() {
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-300 shrink-0">
                     {t("Sıralama Uyarısı")}
                   </span>
-                  <span className="text-zinc-300 truncate">{warning}</span>
+                  <span className="text-zinc-300 truncate" title={warning}>
+                    {warning}
+                  </span>
                 </div>
               ))}
           </>

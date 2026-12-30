@@ -4,6 +4,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -660,9 +661,71 @@ pub fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Moves directory `src` to `dst`, overwriting any existing `dst`.
-/// Falls back to recursive copy + delete when `std::fs::rename` fails (e.g. cross-drive move).
+static TEMP_SWAP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn unique_sibling_path(dst: &Path, tag: &str) -> Result<PathBuf, AppError> {
+    let parent = dst.parent().ok_or_else(|| {
+        AppError::InvalidInput(format!(
+            "Destination path has no parent directory: {}",
+            clean_path_string(dst)
+        ))
+    })?;
+    let name = dst
+        .file_name()
+        .ok_or_else(|| {
+            AppError::InvalidInput(format!(
+                "Destination path has no file name: {}",
+                clean_path_string(dst)
+            ))
+        })?
+        .to_string_lossy();
+    let pid = std::process::id();
+    for _ in 0..1000 {
+        let seq = TEMP_SWAP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let candidate = parent.join(format!(".{}.rimrust_{}_{}_{}", name, tag, pid, seq));
+        if candidate.symlink_metadata().is_err() {
+            return Ok(candidate);
+        }
+    }
+    Err(AppError::Internal(format!(
+        "Could not allocate unique temporary path next to {}",
+        clean_path_string(dst)
+    )))
+}
+
+fn remove_path_best_effort(path: &Path) {
+    if let Ok(meta) = std::fs::symlink_metadata(path) {
+        if meta.is_dir() {
+            let _ = std::fs::remove_dir_all(path);
+        } else {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Moves directory `src` to `dst`, replacing any existing `dst` safely.
+/// Falls back to recursive copy + delete when `std::fs::rename` fails (e.g. cross-drive move),
+/// and never deletes an existing `dst` until the new version is completely staged on `dst`'s
+/// filesystem.
 pub fn move_dir_cross_device(src: &Path, dst: &Path) -> Result<(), AppError> {
+    move_dir_cross_device_with(
+        src,
+        dst,
+        |from, to| std::fs::rename(from, to),
+        copy_dir_recursive,
+    )
+}
+
+fn move_dir_cross_device_with<FRename, FCopy>(
+    src: &Path,
+    dst: &Path,
+    mut try_rename: FRename,
+    mut copy_dir: FCopy,
+) -> Result<(), AppError>
+where
+    FRename: FnMut(&Path, &Path) -> std::io::Result<()>,
+    FCopy: FnMut(&Path, &Path) -> Result<(), AppError>,
+{
     if !src.is_dir() {
         return Err(AppError::PathNotFound(format!(
             "Source directory does not exist: {}",
@@ -674,25 +737,70 @@ pub fn move_dir_cross_device(src: &Path, dst: &Path) -> Result<(), AppError> {
         std::fs::create_dir_all(parent)?;
     }
 
-    if dst.exists() {
-        if dst.is_dir() {
-            std::fs::remove_dir_all(dst)?;
-        } else {
-            std::fs::remove_file(dst)?;
+    let dst_present = dst.symlink_metadata().is_ok();
+    if !dst_present {
+        if try_rename(src, dst).is_ok() {
+            return Ok(());
         }
+        let incoming = unique_sibling_path(dst, "incoming")?;
+        if let Err(copy_err) = copy_dir(src, &incoming) {
+            remove_path_best_effort(&incoming);
+            return Err(copy_err);
+        }
+        if let Err(rename_err) = std::fs::rename(&incoming, dst) {
+            remove_path_best_effort(&incoming);
+            return Err(AppError::Io(rename_err));
+        }
+        std::fs::remove_dir_all(src)?;
+        return Ok(());
     }
 
-    match std::fs::rename(src, dst) {
-        Ok(()) => Ok(()),
+    // `dst` already exists: stage the complete new directory into a sibling path on `dst`'s
+    // filesystem before moving or deleting `dst`.
+    let incoming = unique_sibling_path(dst, "incoming")?;
+    let moved_via_rename = match try_rename(src, &incoming) {
+        Ok(()) => true,
         Err(_) => {
-            if let Err(copy_err) = copy_dir_recursive(src, dst) {
-                let _ = std::fs::remove_dir_all(dst);
+            if let Err(copy_err) = copy_dir(src, &incoming) {
+                remove_path_best_effort(&incoming);
                 return Err(copy_err);
             }
-            std::fs::remove_dir_all(src)?;
-            Ok(())
+            false
         }
+    };
+
+    let rollback_incoming = |incoming: &Path, src: &Path, moved_via_rename: bool| {
+        if moved_via_rename {
+            let _ = std::fs::rename(incoming, src);
+        } else {
+            remove_path_best_effort(incoming);
+        }
+    };
+
+    let old_tmp = match unique_sibling_path(dst, "old") {
+        Ok(p) => p,
+        Err(err) => {
+            rollback_incoming(&incoming, src, moved_via_rename);
+            return Err(err);
+        }
+    };
+
+    if let Err(err) = std::fs::rename(dst, &old_tmp) {
+        rollback_incoming(&incoming, src, moved_via_rename);
+        return Err(AppError::Io(err));
     }
+
+    if let Err(err) = std::fs::rename(&incoming, dst) {
+        let _ = std::fs::rename(&old_tmp, dst);
+        rollback_incoming(&incoming, src, moved_via_rename);
+        return Err(AppError::Io(err));
+    }
+
+    remove_path_best_effort(&old_tmp);
+    if !moved_via_rename {
+        std::fs::remove_dir_all(src)?;
+    }
+    Ok(())
 }
 
 fn find_or_create_about_dir(mod_dir: &Path) -> Result<PathBuf, AppError> {
@@ -909,35 +1017,38 @@ fn install_staged_mod_sync(
         }
 
         if !backed_up && dst_mod.is_dir() {
-            if let Some(root) = backups_root {
-                match backup_existing_mod_dir(dst_mod, root, workshop_id, now) {
-                    Ok(()) => {
-                        backed_up = true;
-                        backup_notice = Some((
-                            SteamCmdLogLevel::Info,
-                            tr!(
-                                "Güncellemeden önce #{} modunun eski sürümü yedeklendi.",
-                                "Backed up previous version of #{} before updating.",
-                                workshop_id
-                            ),
-                        ));
-                    }
-                    Err(err) => {
-                        backup_notice = Some((
-                            SteamCmdLogLevel::Warn,
-                            tr!(
-                                "#{} güncelleme öncesi yedeklenemedi: {}",
-                                "Pre-update backup failed for #{}: {}",
-                                workshop_id, err
-                            ),
-                        ));
-                    }
+            let Some(root) = backups_root else {
+                return Err(tr!(
+                    "#{} için yedekleme klasörü belirlenemedi, güncelleme durduruldu ve eski mod korundu.",
+                    "Could not resolve backup directory for #{}, update aborted and existing mod was kept.",
+                    workshop_id
+                ));
+            };
+            match backup_existing_mod_dir(dst_mod, root, workshop_id, now) {
+                Ok(()) => {
+                    backed_up = true;
+                    backup_notice = Some((
+                        SteamCmdLogLevel::Info,
+                        tr!(
+                            "Güncellemeden önce #{} modunun eski sürümü yedeklendi.",
+                            "Backed up previous version of #{} before updating.",
+                            workshop_id
+                        ),
+                    ));
+                }
+                Err(err) => {
+                    last_err = tr!(
+                        "#{} güncelleme öncesi yedeklenemedi, güncelleme durduruldu ve eski mod korundu: {}",
+                        "Pre-update backup failed for #{}, update aborted and existing mod was kept: {}",
+                        workshop_id, err
+                    );
+                    continue;
                 }
             }
         }
 
-        match move_dir_cross_device(staged_mod, dst_mod)
-            .and_then(|()| write_mod_metadata_files(dst_mod, workshop_id, now))
+        match write_mod_metadata_files(staged_mod, workshop_id, now)
+            .and_then(|()| move_dir_cross_device(staged_mod, dst_mod))
         {
             Ok(()) => return Ok(backup_notice),
             Err(err) => {
@@ -1737,5 +1848,132 @@ other_setting = true
         let err = install_staged_mod_sync(ws_id, &missing_stage, &dst_mod, Some(&backups_root), 1700000300);
         assert!(err.is_err());
         assert!(std::fs::read_to_string(dst_mod.join("About/About.xml")).unwrap().contains("RocketMan v2"));
+    }
+
+    #[test]
+    fn test_install_staged_mod_aborts_and_keeps_old_mod_when_backup_fails() {
+        let tmp = TempDir::new().unwrap();
+        let local_mods = tmp.path().join("Mods");
+        let ws_id = "2479389928";
+        let dst_mod = local_mods.join(ws_id);
+
+        // Existing installed mod (v1)
+        std::fs::create_dir_all(dst_mod.join("About")).unwrap();
+        std::fs::write(
+            dst_mod.join("About/About.xml"),
+            "<ModMetaData><name>RocketMan v1</name></ModMetaData>",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dst_mod.join("Defs")).unwrap();
+        std::fs::write(dst_mod.join("Defs/keep.xml"), "<Defs>v1</Defs>").unwrap();
+
+        // Staged update (v2)
+        let staged_v2 = tmp.path().join("stage_v2");
+        std::fs::create_dir_all(staged_v2.join("About")).unwrap();
+        std::fs::write(
+            staged_v2.join("About/About.xml"),
+            "<ModMetaData><name>RocketMan v2</name></ModMetaData>",
+        )
+        .unwrap();
+
+        // Case 1: backups_root is a regular file so backup_existing_mod_dir fails on every OS
+        let blocked_backups_root = tmp.path().join("not_a_dir");
+        std::fs::write(&blocked_backups_root, "blocking file").unwrap();
+
+        let err = install_staged_mod_sync(
+            ws_id,
+            &staged_v2,
+            &dst_mod,
+            Some(&blocked_backups_root),
+            1700000500,
+        );
+        assert!(err.is_err());
+        assert!(std::fs::read_to_string(dst_mod.join("About/About.xml"))
+            .unwrap()
+            .contains("RocketMan v1"));
+        assert!(dst_mod.join("Defs/keep.xml").is_file());
+        assert!(staged_v2.join("About/About.xml").is_file());
+
+        // Case 2: backups_root is None while updating an existing mod -> must also abort
+        let err_none = install_staged_mod_sync(ws_id, &staged_v2, &dst_mod, None, 1700000600);
+        assert!(err_none.is_err());
+        assert!(std::fs::read_to_string(dst_mod.join("About/About.xml"))
+            .unwrap()
+            .contains("RocketMan v1"));
+        assert!(dst_mod.join("Defs/keep.xml").is_file());
+    }
+
+    #[test]
+    fn test_move_dir_cross_device_preserves_existing_dst_when_copy_fails_midway() {
+        let tmp = TempDir::new().unwrap();
+        let src = tmp.path().join("src_v2");
+        let dst = tmp.path().join("dst_mod");
+
+        std::fs::create_dir_all(src.join("About")).unwrap();
+        std::fs::write(src.join("About/About.xml"), "<ModMetaData>v2</ModMetaData>").unwrap();
+
+        std::fs::create_dir_all(dst.join("About")).unwrap();
+        std::fs::write(dst.join("About/About.xml"), "<ModMetaData>v1</ModMetaData>").unwrap();
+        std::fs::create_dir_all(dst.join("Defs")).unwrap();
+        std::fs::write(dst.join("Defs/keep.xml"), "<Defs>v1</Defs>").unwrap();
+
+        let simulate_cross_device =
+            |_from: &Path, _to: &Path| -> std::io::Result<()> {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::Other,
+                    "simulated cross-device EXDEV",
+                ))
+            };
+
+        let failing_partial_copy = |_from: &Path, to: &Path| -> Result<(), AppError> {
+            std::fs::create_dir_all(to)?;
+            std::fs::write(to.join("partial.tmp"), "incomplete")?;
+            Err(AppError::Io(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "simulated disk full mid-copy",
+            )))
+        };
+
+        let res = move_dir_cross_device_with(&src, &dst, simulate_cross_device, failing_partial_copy);
+        assert!(res.is_err());
+
+        // Existing dst must remain completely untouched
+        assert_eq!(
+            std::fs::read_to_string(dst.join("About/About.xml")).unwrap(),
+            "<ModMetaData>v1</ModMetaData>"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dst.join("Defs/keep.xml")).unwrap(),
+            "<Defs>v1</Defs>"
+        );
+        assert!(!dst.join("partial.tmp").exists());
+        // Source must also remain untouched
+        assert!(src.join("About/About.xml").is_file());
+
+        // No temporary swap directories left behind in parent
+        let leftovers: Vec<String> = std::fs::read_dir(tmp.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|name| name.contains(".rimrust_"))
+            .collect();
+        assert!(leftovers.is_empty(), "leftover temp dirs: {:?}", leftovers);
+
+        // Now verify cross-device copy succeeds cleanly when copy finishes
+        move_dir_cross_device_with(&src, &dst, simulate_cross_device, copy_dir_recursive).unwrap();
+        assert!(!src.exists());
+        assert_eq!(
+            std::fs::read_to_string(dst.join("About/About.xml")).unwrap(),
+            "<ModMetaData>v2</ModMetaData>"
+        );
+        assert!(!dst.join("Defs/keep.xml").exists());
+
+        let leftovers_after: Vec<String> = std::fs::read_dir(tmp.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|name| name.contains(".rimrust_"))
+            .collect();
+        assert!(leftovers_after.is_empty(), "leftover temp dirs: {:?}", leftovers_after);
     }
 }

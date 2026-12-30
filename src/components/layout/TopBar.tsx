@@ -127,10 +127,10 @@ export function TopBar({ onOpenProfiles }: TopBarProps) {
           </span>
           {displayVersion && (
             <span
-              className="text-[11px] font-mono text-zinc-500"
+              className="px-1.5 py-0.5 rounded bg-zinc-800/70 text-[10px] font-mono text-zinc-400"
               title={t("RimWorld Sürümü: {0}", gameVersion || displayVersion)}
             >
-              v{displayVersion}
+              RimWorld {displayVersion}
             </span>
           )}
         </div>
