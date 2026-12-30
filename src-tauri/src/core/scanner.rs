@@ -38,13 +38,15 @@ fn resolve_data_dir(game_dir: &Path) -> Option<PathBuf> {
         return Some(direct);
     }
 
-    let mac_bundle = game_dir
-        .join("RimWorldMac.app")
-        .join("Contents")
-        .join("Resources")
-        .join("Data");
-    if mac_bundle.is_dir() {
-        return Some(mac_bundle);
+    for bundle_name in ["RimWorld.app", "RimWorldMac.app"] {
+        let mac_bundle = game_dir
+            .join(bundle_name)
+            .join("Contents")
+            .join("Resources")
+            .join("Data");
+        if mac_bundle.is_dir() {
+            return Some(mac_bundle);
+        }
     }
 
     None

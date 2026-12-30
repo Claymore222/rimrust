@@ -484,6 +484,11 @@ fn read_version_from_game_dir(game_dir: &Path) -> Option<String> {
     let candidates = [
         game_dir.join("Version.txt"),
         game_dir
+            .join("RimWorld.app")
+            .join("Contents")
+            .join("Resources")
+            .join("Version.txt"),
+        game_dir
             .join("RimWorldMac.app")
             .join("Contents")
             .join("Resources")

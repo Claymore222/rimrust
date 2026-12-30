@@ -7,6 +7,36 @@ use crate::models::{LogAnalysisResult, LogEntryLevel, LogErrorEntry, ModMetadata
 const MAX_STACK_LINES: usize = 15;
 const MAX_REPORTED_ENTRIES: usize = 250;
 
+/// Picks `Logs/Player.log` (RimWorld 1.7+ Waylith) or legacy `Player.log` inside a RimWorld
+/// data directory, preferring whichever exists (and the most recently modified if both exist).
+fn pick_player_log_in_dir(base_dir: &Path) -> PathBuf {
+    let v17_log = base_dir.join("Logs").join("Player.log");
+    let legacy_log = base_dir.join("Player.log");
+
+    match (v17_log.is_file(), legacy_log.is_file()) {
+        (true, true) => {
+            let v17_mtime = std::fs::metadata(&v17_log).and_then(|m| m.modified()).ok();
+            let legacy_mtime = std::fs::metadata(&legacy_log)
+                .and_then(|m| m.modified())
+                .ok();
+            if legacy_mtime > v17_mtime {
+                legacy_log
+            } else {
+                v17_log
+            }
+        }
+        (true, false) => v17_log,
+        (false, true) => legacy_log,
+        (false, false) => {
+            if base_dir.join("Logs").is_dir() {
+                v17_log
+            } else {
+                legacy_log
+            }
+        }
+    }
+}
+
 /// Resolves the `Player.log` path from an explicit `custom_path`, `config_dir` parent,
 /// or standard platform defaults.
 pub fn resolve_player_log_path(
@@ -22,47 +52,46 @@ pub fn resolve_player_log_path(
     #[cfg(target_os = "macos")]
     {
         if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-            let mac_log = home.join("Library/Logs/Ludeon Studios/RimWorld by Ludeon Studios/Player.log");
-            if mac_log.is_file() {
-                return Some(mac_log);
+            let mac_dir = home.join("Library/Logs/Ludeon Studios/RimWorld by Ludeon Studios");
+            let candidate = pick_player_log_in_dir(&mac_dir);
+            if candidate.is_file() {
+                return Some(candidate);
             }
         }
     }
 
     if let Some(cfg) = config_dir {
         if let Some(parent) = cfg.parent() {
-            return Some(parent.join("Player.log"));
+            return Some(pick_player_log_in_dir(parent));
         }
     }
 
     #[cfg(windows)]
     {
         if let Some(home) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
-            return Some(
-                home.join("AppData")
-                    .join("LocalLow")
-                    .join("Ludeon Studios")
-                    .join("RimWorld by Ludeon Studios")
-                    .join("Player.log"),
-            );
+            let win_dir = home
+                .join("AppData")
+                .join("LocalLow")
+                .join("Ludeon Studios")
+                .join("RimWorld by Ludeon Studios");
+            return Some(pick_player_log_in_dir(&win_dir));
         }
     }
 
     #[cfg(target_os = "linux")]
     {
         if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-            return Some(
-                home.join(".config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Player.log"),
-            );
+            let linux_dir =
+                home.join(".config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios");
+            return Some(pick_player_log_in_dir(&linux_dir));
         }
     }
 
     #[cfg(target_os = "macos")]
     {
         if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-            return Some(
-                home.join("Library/Logs/Ludeon Studios/RimWorld by Ludeon Studios/Player.log"),
-            );
+            let mac_dir = home.join("Library/Logs/Ludeon Studios/RimWorld by Ludeon Studios");
+            return Some(pick_player_log_in_dir(&mac_dir));
         }
     }
 
@@ -428,5 +457,22 @@ Shutdown complete.
         assert!(!res.exists);
         assert_eq!(res.error_count, 0);
         assert!(res.entries.is_empty());
+    }
+
+    #[test]
+    fn test_resolve_player_log_path_supports_rimworld_1_7_logs_subdir() {
+        let tmp = TempDir::new().unwrap();
+        let cfg_dir = tmp.path().join("Config");
+        let logs_dir = tmp.path().join("Logs");
+        std::fs::create_dir_all(&cfg_dir).unwrap();
+        std::fs::create_dir_all(&logs_dir).unwrap();
+
+        let v17_log = logs_dir.join("Player.log");
+        std::fs::write(&v17_log, "RimWorld 1.7 log").unwrap();
+
+        assert_eq!(
+            resolve_player_log_path(Some(&cfg_dir), None),
+            Some(v17_log)
+        );
     }
 }
